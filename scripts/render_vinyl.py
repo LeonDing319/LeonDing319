@@ -7,8 +7,10 @@ through the days of that month. The character says how heavy the day was
 sheen, as on real vinyl. Days whose logs were lost are estimated and drawn
 in steel grey instead of blue. The needle sits on today.
 
-The picture is worked out cell by cell: for every character cell, ask what
-is there (tonearm, record, side of the platter) and pick a character for it.
+How the picture is made: the turntable is a small 3D scene (a box, a platter
+with the record on it, a tonearm). For every character cell of the card we
+look along a line from the eye through that cell, find what it hits first,
+and pick a character and a colour for it.
 
 Run:  python3 scripts/render_vinyl.py
 """
@@ -21,28 +23,33 @@ import sys
 from render_card import ASSETS, MONO, RECOVERED, load, money, numbers, short
 
 W, H = 980, 440
-LEFT = 472                   # the picture fills the card up to here
-CX, CY = 150, 262            # centre of the record on the card
-TILT = 0.55                  # the record is seen at an angle, so its height shrinks to this
-R_OUT, R_LABEL = 280, 76     # the grooves lie between these two radii
-RING = (R_OUT - R_LABEL) / 12
-CELL_H = RING * TILT         # one groove is one row of characters at its narrowest
-CELL_W = CELL_H / 2          # text is about twice as tall as wide
-THICK = 13                   # height of the side of the platter
-NEEDLE = 52                  # where the needle touches, in degrees clockwise from the far side
-SHEEN = (285, 105)           # the two streaks of light on the record
-PIVOT = (436, 62)            # where the tonearm turns
+AREA = (1, 16, 478, 426)     # the part of the card the picture may fill: left, top, right, bottom
+CROP = 0.1                   # this much of the record is cut off by the left edge, as in a close photo
+CELL_W, CELL_H = 3.7, 7.4    # one character cell; text is about twice as tall as wide
+
+# The scene. Lengths are in record radiuses; x goes right, y up, z towards the viewer.
+EYE = (3.36, 9.9, 9.41)      # where we look from: far away, in front, a little to the right, 45 degrees up
+LOOK_AT = (0.3, 0.0, 0.0)
+BOX = (-1.14, 1.5, -1.3, 1.12)     # the top of the box: x from, x to, z from, z to
+BOX_H = 0.4                  # how tall the box is
+PLATTER_H = 0.1              # the record lies this high above the box
+R_GROOVE, R_LABEL = 0.95, 0.33     # the grooves lie between these two radiuses
+RING = (R_GROOVE - R_LABEL) / 12
+PIVOT = (1.1, -1.0)          # where the tonearm turns (x, z)
+NEEDLE = (0.10, 0.34)        # where the needle touches the record (x, z): on the innermost groove
+BEND = 32                    # the arm bends this many degrees towards the centre near its head
+SHEEN = (215, 35)            # the two streaks of light on the record, in degrees from the far side
 
 SANS = "'Blue Sky Standard', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 TEXT, SUB, DIM, LINE, ACCENT = "#eaf4ff", "#7f9bb8", "#3a526c", "#16304a", "#7cc4ff"
-BLUE = ["#12304f", "#2f7fd0", "#e9f6ff"]    # dark groove -> lit groove -> glint
+BLUE = ["#12304f", "#2f7fd0", "#a9d6ff"]    # dark groove -> lit groove -> glint (the arm stays the whitest)
 STEEL = ["#232b35", "#74808e", "#d3d9e0"]   # the same, for estimated days
 PAPER = ["#1c4a7a", "#5aa7ee", "#eaf6ff"]   # the label in the middle
-METAL = ["#5d7085", "#b9c9d9", "#ffffff"]   # the tonearm
+GOLD = ["#6b5426", "#d9b25f", "#fff0c2"]    # a little warm light on the label
+METAL = ["#7d90a5", "#dbe6f0", "#ffffff"]   # the tonearm
 RAMP = ".:-=+*#%@"           # light day -> heavy day
 TOOLS = {"claude": "Claude Code", "cursor": "Cursor", "codex": "Codex",
          "openclaw": "OpenClaw", "workbuddy": "WorkBuddy"}
-QUOTE = "Do not go gentle into that good night."
 
 
 def level(tokens):
@@ -62,58 +69,149 @@ def shade(stops, t):
 
 def light_at(angle):
     """How much light falls at this angle: 1 on a streak, fading to 0 away from it."""
-    return max(math.exp(-(min(abs(angle - s), 360 - abs(angle - s)) / 22) ** 2) for s in SHEEN)
+    return max(math.exp(-(min(abs(angle - s), 360 - abs(angle - s)) / 20) ** 2) for s in SHEEN)
 
 
-def on_record(x, y):
-    """Where a point of the card lies on the flat record: (radius, angle from the far side)."""
-    u, v = x - CX, (y - CY) / TILT
-    return math.hypot(u, v), math.degrees(math.atan2(u, -v)) % 360
+def angle_of(x, z):
+    """The angle of a point on the record, in degrees clockwise from the far side."""
+    return math.degrees(math.atan2(x, -z)) % 360
 
 
-def needle_point():
-    """Where the needle touches the record, on the card."""
-    r = R_LABEL + RING / 2
-    return (CX + r * math.sin(math.radians(NEEDLE)), CY - r * math.cos(math.radians(NEEDLE)) * TILT)
+# ---- the camera: from a point in the scene to a place on the card, and back ----
+
+def sub(a, b):
+    return tuple(a[i] - b[i] for i in range(3))
+
+
+def dot(a, b):
+    return sum(a[i] * b[i] for i in range(3))
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def unit(a):
+    return tuple(v / math.sqrt(dot(a, a)) for v in a)
+
+
+FORWARD = unit(sub(LOOK_AT, EYE))
+RIGHT = unit(cross(FORWARD, (0, 1, 0)))
+UP = cross(RIGHT, FORWARD)
+
+
+def flat(point):
+    """Where a point of the scene appears to the eye, before fitting it to the card."""
+    v = sub(point, EYE)
+    return dot(v, RIGHT) / dot(v, FORWARD), -dot(v, UP) / dot(v, FORWARD)
+
+
+def arm_points():
+    """The tonearm in the scene: a straight tube from the pivot, bent near the head."""
+    (px, pz), (nx, nz) = PIVOT, NEEDLE
+    length = math.hypot(nx - px, nz - pz)
+    dx, dz = (nx - px) / length, (nz - pz) / length
+    turned = []
+    for bend in (BEND, -BEND):   # turn the last part of the arm, to the side that faces the centre
+        c, s = math.cos(math.radians(bend)), math.sin(math.radians(bend))
+        turned.append((dx * c - dz * s, dx * s + dz * c))
+    hx, hz = max(turned, key=lambda h: -h[0] * nx - h[1] * nz)
+    bend_at = (nx - hx * 0.42, nz - hz * 0.42)
+    tube = math.hypot(bend_at[0] - px, bend_at[1] - pz)
+    tx, tz = (bend_at[0] - px) / tube, (bend_at[1] - pz) / tube
+    return {
+        "foot": (px, 0, pz), "pivot": (px, 0.17, pz),
+        "bend": (bend_at[0], 0.17, bend_at[1]),
+        "shell": (nx - hx * 0.2, 0.16, nz - hz * 0.2),            # the head starts here
+        "tip": (nx + hx * 0.04, 0.14, nz + hz * 0.04),
+        "weight_from": (px - tx * 0.1, 0.17, pz - tz * 0.1),      # the counterweight, behind the pivot
+        "weight_to": (px - tx * 0.34, 0.17, pz - tz * 0.34),
+    }
+
+
+def fit():
+    """Scale and place the scene: the arm and the near corner of the box in view, the record cut on the left."""
+    x0, x1, z0, z1 = BOX
+    rim = [flat((math.sin(a / 10), PLATTER_H, math.cos(a / 10))) for a in range(63)]
+    rest = [flat(p) for p in list(arm_points().values()) + [(x1, 0, z1), (x1, -BOX_H, z1), (x1, 0, z0)]]
+    rim_x = [p[0] for p in rim]
+    lo_x = min(rim_x) + CROP * (max(rim_x) - min(rim_x))
+    hi_x = max(p[0] for p in rim + rest)
+    ys = [p[1] for p in rim + rest]
+    left, top, right, bottom = AREA
+    scale = min((right - left) / (hi_x - lo_x), (bottom - top) / (max(ys) - min(ys)))
+    return scale, left - scale * lo_x, (top + bottom) / 2 - scale * (max(ys) + min(ys)) / 2
+
+
+SCALE, SHIFT_X, SHIFT_Y = fit()
+
+
+def on_card(point):
+    """Where a point of the scene lands on the card."""
+    fx, fy = flat(point)
+    return SHIFT_X + SCALE * fx, SHIFT_Y + SCALE * fy
+
+
+def sight(x, y):
+    """The direction of the line from the eye through this place on the card."""
+    fx, fy = (x - SHIFT_X) / SCALE, (y - SHIFT_Y) / SCALE
+    return tuple(FORWARD[i] + fx * RIGHT[i] - fy * UP[i] for i in range(3))
+
+
+# ---- what is where ----
+
+def line_char(a, b):
+    """The character that best follows a line between two places on the card."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    if abs(dy) < 0.5 * abs(dx):
+        return "="
+    if abs(dx) < 0.5 * abs(dy):
+        return "|"
+    return "/" if dx * dy < 0 else "\\"
+
+
+def arm_parts():
+    """The tonearm as lines on the card: (from, to, half width, character, brightness)."""
+    p = {name: on_card(point) for name, point in arm_points().items()}
+    return [
+        (p["shell"], p["tip"], 7.5, "#", 1),                                  # the head, wider than the tube
+        (p["bend"], p["shell"], 4.2, line_char(p["bend"], p["shell"]), 1),    # the bent part
+        (p["pivot"], p["bend"], 4.2, line_char(p["pivot"], p["bend"]), 1),    # the straight tube
+        (p["weight_from"], p["weight_to"], 9.5, "@", 0.6),
+        (p["foot"], p["pivot"], 10.5, "O", 0.75),                             # the post the arm turns on
+    ]
+
+
+ARM = arm_parts()
+BLANK = (" ", None)
 
 
 def tonearm(x, y):
-    """The character and colour of the tonearm at this point, or None if it is not there."""
-    (px, py), (nx, ny) = PIVOT, needle_point()
-    length = math.hypot(nx - px, ny - py)
-    ax, ay = (nx - px) / length, (ny - py) / length      # direction from pivot to needle
-    along = (x - px) * ax + (y - py) * ay                # how far along the arm this point is
-    across = abs((x - px) * ay - (y - py) * ax)          # how far to the side of it
-    if length - 30 <= along <= length + 4 and across < 8:
-        return "#", shade(METAL, 0.75)                   # the head that carries the needle
-    if 0 <= along <= length and across < 2.8:
-        return "/", shade(METAL, 1)                      # the tube
-    if math.hypot((x - px) / 24, (y - py) / 14) < 1:
-        return ("@" if math.hypot((x - px) / 24, (y - py) / 14) < 0.5 else "O"), shade(METAL, 0.55)   # the pivot
-    if -50 <= along <= -18 and across < 9:
-        return "%", shade(METAL, 0.3)                    # the counterweight behind the pivot
-    return None
+    """The tonearm at this place on the card. Next to it we leave a blank gap, so it stands out."""
+    near = False
+    for (ax, ay), (bx, by), half, char, tone in ARM:
+        along = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)
+        along = max(0, min(1, along))
+        away = math.hypot(x - ax - along * (bx - ax), y - ay - along * (by - ay))
+        if away < half:
+            return char, shade(METAL, tone)
+        near = near or away < half + 5.5
+    return BLANK if near else None
 
 
-def record(x, y, measured, estimated, today, turn):
-    """The character and colour of the record at this point, or None if it is not there."""
-    r, angle = on_record(x, y)
-    edge = R_OUT + RING * 0.6
-    if r >= edge:
-        # below the near edge of the record: the side of the platter
-        r_low, angle_low = on_record(x, y - THICK)
-        if r_low < edge and y > CY:
-            return "|", shade(BLUE, 0.1 + 0.5 * light_at(angle_low))
-        return None
+def record(r, angle, measured, estimated, today, turn):
+    """The character and colour of the record, at radius r and this angle."""
     light = light_at(angle)
-    if r < 8:
+    if r < 0.04:
         return "@", shade(METAL, 0.9)                    # the spindle
+    if r > R_LABEL - 0.05 and r < R_LABEL:
+        return "=", shade(GOLD, 0.4 + 0.5 * light)       # a thin gold ring round the label
     if r < R_LABEL:
-        return ("=" if r > R_LABEL - 10 else ":"), shade(PAPER, 0.35 + 0.5 * light)
-    if r >= R_OUT:
-        return "·", shade(BLUE, 0.2 + 0.6 * light)       # the smooth rim
+        return ":", shade(GOLD if light > 0.55 else PAPER, 0.3 + 0.55 * light)
+    if r >= R_GROOVE:
+        return "·", shade(BLUE, 0.25 + 0.6 * light)      # the smooth rim
 
-    month = int((R_OUT - r) / RING) + 1                  # outer ring = January
+    month = int((R_GROOVE - r) / RING) + 1               # outer ring = January
     n_days = calendar.monthrange(today.year, month)[1]
     day = datetime.date(today.year, month, int((angle - turn) % 360 / 360 * n_days) + 1)
     stops, char, glow = BLUE, "·", 0.12 + 0.07 * (month % 2)   # neighbouring grooves differ a little
@@ -123,23 +221,65 @@ def record(x, y, measured, estimated, today, turn):
     elif day <= today and estimated.get(day):
         step = level(estimated[day])
         stops, char, glow = STEEL, RAMP[step], glow + 0.2 + 0.36 * step / 8
-    return char, shade(stops, glow + 0.6 * light)
+    return char, shade(stops, glow + 0.7 * light)
+
+
+def scene(x, y, measured, estimated, today, turn):
+    """What the eye sees through this place on the card: (character, colour), or None for nothing."""
+    d = sight(x, y)
+    x0, x1, z0, z1 = BOX
+
+    def hit(t):
+        return tuple(EYE[i] + t * d[i] for i in range(3))
+
+    # the record, lying on top of the platter
+    px, _, pz = hit((PLATTER_H - EYE[1]) / d[1])
+    if math.hypot(px, pz) <= 1:
+        return record(math.hypot(px, pz), angle_of(px, pz), measured, estimated, today, turn)
+
+    # the side of the platter: where the line of sight first meets a cylinder of radius 1
+    a = d[0] ** 2 + d[2] ** 2
+    b = EYE[0] * d[0] + EYE[2] * d[2]
+    inside = b * b - a * (EYE[0] ** 2 + EYE[2] ** 2 - 1)
+    if inside > 0:
+        px, py, pz = hit((-b - math.sqrt(inside)) / a)
+        if 0 <= py <= PLATTER_H:
+            return "|", shade(METAL, 0.1 + 0.6 * light_at(angle_of(px, pz)))   # silver, unlike the box
+
+    # the top of the box, with a lit rim along the two edges that face us
+    px, _, pz = hit(-EYE[1] / d[1])
+    if x0 <= px <= x1 and z0 <= pz <= z1:
+        if math.hypot(px - (x1 - 0.2), pz - (z1 - 0.2)) < 0.055:
+            return "o", shade(METAL, 0.3)                # the start button
+        if min(z1 - pz, x1 - px) < 0.04:
+            return "=", shade(BLUE, 0.7)
+        return ".", shade(BLUE, 0.1)
+
+    # the two sides of the box that face us
+    px, py, pz = hit((z1 - EYE[2]) / d[2])               # the front
+    if x0 <= px <= x1 and -BOX_H <= py <= 0:
+        return "|", shade(BLUE, 0.34 + 0.5 * py)
+    px, py, pz = hit((x1 - EYE[0]) / d[0])               # the right side
+    if z0 <= pz <= z1 and -BOX_H <= py <= 0:
+        return ":", shade(BLUE, 0.2 + 0.4 * py)
+    return None
 
 
 def picture(measured, estimated, today):
     """Every character of the left side: colour -> {row y: [(x, character)]}."""
     # Turn the record so that today's day sits under the needle.
     days_now = calendar.monthrange(today.year, today.month)[1]
-    turn = NEEDLE - (today.day - 0.5) / days_now * 360
+    turn = angle_of(*NEEDLE) - (today.day - 0.5) / days_now * 360
 
+    left, top, right, bottom = AREA
     cells = {}
-    for row in range(int((H - 16) / CELL_H)):
-        for col in range(int((LEFT - 10) / CELL_W)):
-            x, y = 10 + (col + 0.5) * CELL_W, 8 + (row + 0.5) * CELL_H
-            found = tonearm(x, y) or record(x, y, measured, estimated, today, turn)
-            if found:
+    for row in range(int((bottom - top) / CELL_H)):
+        for col in range(int((right - left) / CELL_W)):
+            x, y = left + (col + 0.5) * CELL_W, top + (row + 0.5) * CELL_H
+            found = tonearm(x, y) or scene(x, y, measured, estimated, today, turn)
+            if found and found != BLANK:
                 char, colour = found
-                cells.setdefault(colour, {}).setdefault(round(y + 2.7, 1), []).append((round(x, 1), char))
+                cells.setdefault(colour, {}).setdefault(round(y + 2.1, 1), []).append((round(x, 1), char))
     return cells
 
 
@@ -169,12 +309,13 @@ def render(data):
         <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#04070d"/><stop offset="1" stop-color="#0a1a2e"/>
         </linearGradient>
+          <clipPath id="card"><rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="8"/></clipPath>
         </defs>
         <style>
         text {{ fill: {TEXT}; }}
         .g text {{ font-family: {MONO}; font-weight: 400; font-size: {CELL_W / 0.6:.1f}px; text-anchor: middle; fill: inherit; }}
         .mono {{ font-family: {MONO}; font-weight: 400; font-size: 12px; }}
-        .title {{ font-size: 18px; letter-spacing: 0.22em; }}
+        .title {{ font-size: 19px; }}
         .small {{ font-size: 10px; font-weight: 400; letter-spacing: 0.12em; fill: {SUB}; }}
         .big {{ font-size: 27px; }}
         .note {{ font-size: 12px; fill: {SUB}; }}
@@ -185,12 +326,15 @@ def render(data):
     ]
 
     # the picture: one <text> per row and colour, each character placed by its own x
+    out.append('<g clip-path="url(#card)">')
     for colour, by_row in picture(measured, estimated, today).items():
         out.append(f'<g class="g" fill="{colour}">')
         for y, chars in by_row.items():
             xs = " ".join(str(x) for x, _ in chars)
-            out.append(f'<text x="{xs}" y="{y}">{"".join(c for _, c in chars)}</text>')
+            text = "".join(c for _, c in chars).replace("&", "&amp;").replace("<", "&lt;")
+            out.append(f'<text x="{xs}" y="{y}">{text}</text>')
         out.append("</g>")
+    out.append("</g>")
 
     # right side: title, then the four numbers in one row
     x0, x1 = 496, W - 30
@@ -229,7 +373,6 @@ def render(data):
         out.append(f'<text x="{x:g}" y="378" class="row">{TOOLS.get(tool, tool.title())}'
                    f'<tspan class="note" dx="6">{tokens / all_tokens:.1%}</tspan></text>')
 
-    out.append(f'<text x="{x1}" y="{H - 22}" text-anchor="end" class="note" font-style="italic">{QUOTE}</text>')
     out.append("</svg>")
     return "\n".join(out)
 
