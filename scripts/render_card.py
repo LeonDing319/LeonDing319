@@ -2,7 +2,7 @@
 
 Reads public usage numbers from Tokscale, then writes two SVG files
 (dark and light). The middle of the card is a picture slot: put your own
-image at assets/cover.png (or .jpg, 1680 x 600) and it is placed there.
+image at assets/cover.png (or .jpg, 1960 x 700) and it is placed there.
 Without an image the slot is left out.
 
 Run:  python3 scripts/render_card.py
@@ -20,18 +20,39 @@ API = f"https://tokscale.ai/api/users/{USER}"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 
-# Card size in SVG units. The picture slot is 840 x 300 (ratio 2.8 : 1).
-W, PAD = 840, 24
-HEAD_H, KPI_H, PIC_H, ROW_H = 46, 70, 300, 27
+# Layout, in SVG units. The card is 980 wide; the picture slot is 980 x 350 (2.8 : 1).
+W, PAD = 980, 24
+HEAD_H = 46      # title row
+KPI_END = 114    # bottom of the four big numbers
+PIC_H = 350      # picture slot
+ROW_H = 26       # one model row
+BAR_X, BAR_W = 408, 396
 
 THEMES = {
-    "dark": dict(bg="#0d1117", line="#21262d", text="#e6edf3", sub="#8b949e",
-                 accent="#58a6ff", track="#161b22", bar="#58a6ff"),
-    "light": dict(bg="#ffffff", line="#d8dee4", text="#1f2328", sub="#656d76",
-                  accent="#0969da", track="#eff2f5", bar="#0969da"),
+    "dark": dict(bg="#0d1117", border="#30363d", line="#21262d", text="#e6edf3", sub="#8b949e",
+                 dim="#6e7681", accent="#58a6ff", track="#161b22", bar="#94a3b8"),
+    "light": dict(bg="#ffffff", border="#d0d7de", line="#eaeef2", text="#1f2328", sub="#57606a",
+                  dim="#8c959f", accent="#0969da", track="#f1f5f9", bar="#334155"),
 }
-MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
-SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
+MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace"
+
+
+def style(c):
+    """Text styles, one class per kind of text on the card."""
+    return f"""
+    text {{ fill: {c["text"]}; }}
+    .title {{ font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }}
+    .mono {{ font-family: {MONO}; font-size: 11px; fill: {c["sub"]}; }}
+    .label {{ font-family: {MONO}; font-size: 10px; letter-spacing: 0.06em; fill: {c["sub"]}; }}
+    .kpi {{ font-family: {MONO}; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }}
+    .kpi-sub {{ font-family: {MONO}; font-size: 12px; font-weight: 400; fill: {c["dim"]}; }}
+    .axis {{ font-family: {MONO}; font-size: 10px; fill: {c["dim"]}; }}
+    .idx {{ font-family: {MONO}; font-size: 11px; fill: {c["dim"]}; }}
+    .model {{ font-size: 12.5px; font-weight: 500; }}
+    .num {{ font-family: {MONO}; font-size: 11.5px; fill: {c["sub"]}; }}
+    .cost {{ font-family: {MONO}; font-size: 12px; font-weight: 600; }}
+    """
 
 
 def load(path=None):
@@ -44,17 +65,17 @@ def load(path=None):
 
 
 def short(n):
-    """3744748169 -> '3.74B', 81200000 -> '81.2M'."""
+    """5510000000 -> '5.51B', 91200000 -> '91.2M', 418000000 -> '418M'."""
     for size, unit in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
         if n >= size:
-            x = n / size   # always three digits: 5.50, 81.2, 418
-            return (f"{x:.2f}" if x < 10 else f"{x:.1f}" if x < 100 else f"{x:.0f}") + unit
+            x = n / size
+            return (f"{x:.2f}" if x < 10 else f"{x:.1f}".removesuffix(".0")) + unit
     return str(int(n))
 
 
 def money(n):
-    """1999.9 -> '$2.00K', 597 -> '$597'."""
-    return f"${n / 1000:.2f}K" if n >= 1000 else f"${n:.3g}"
+    """3647.6 -> '$3.6K', 597.2 -> '$597'."""
+    return f"${n / 1000:.1f}K" if n >= 1000 else f"${n:.0f}"
 
 
 def nice_name(model):
@@ -109,61 +130,58 @@ def picture():
 def render(n, c):
     """Build the SVG text for one theme. n = numbers, c = colors."""
     image = picture()
-    pic_y = HEAD_H + KPI_H
-    list_y = pic_y + (PIC_H if image else 0)   # no picture yet: the card is simply shorter
-    height = list_y + 44 + ROW_H * len(n["top"]) + 14
+    list_y = KPI_END + (PIC_H if image else 0)   # no picture yet: the card is simply shorter
+    height = list_y + 46 + ROW_H * len(n["top"])
     out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" width="{W}" height="{height}" role="img" '
-        f'aria-label="Vibe Coding: {short(n["tokens"])} tokens, {money(n["cost"])} estimated cost, {n["active"]} active days">',
-        f'<defs><clipPath id="slot"><rect x="0" y="{pic_y}" width="{W}" height="{PIC_H}"/></clipPath></defs>',
-        f'<rect x="0.5" y="0.5" width="{W - 1}" height="{height - 1}" rx="8" fill="{c["bg"]}" stroke="{c["line"]}"/>',
-        # header
-        f'<text x="{PAD}" y="29" font-family="{SANS}" font-size="15" font-weight="600" fill="{c["text"]}">Vibe Coding</text>',
-        f'<text x="{PAD + 100}" y="29" font-family="{MONO}" font-size="11.5" fill="{c["sub"]}">· {n["start"]} — {n["end"]}</text>',
-        f'<text x="{W - PAD}" y="29" text-anchor="end" font-family="{MONO}" font-size="11.5" fill="{c["sub"]}">Peak '
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{height}" viewBox="0 0 {W} {height}" '
+        f'font-family="{SANS}" role="img" aria-label="Vibe Coding: {short(n["tokens"])} tokens, '
+        f'{money(n["cost"])} estimated cost, {n["active"]} active days">',
+        f'<style>{style(c)}</style>',
+        f'<defs><clipPath id="slot"><rect x="1" y="{KPI_END}" width="{W - 2}" height="{PIC_H}"/></clipPath></defs>',
+        f'<rect x="0.5" y="0.5" width="{W - 1}" height="{height - 1}" rx="6" fill="{c["bg"]}" stroke="{c["border"]}"/>',
+        # title row
+        f'<text x="{PAD}" y="29" class="title">Vibe Coding</text>',
+        f'<text x="116" y="29" class="mono">·  {n["start"]} — {n["end"]}</text>',
+        f'<text x="{W - PAD}" y="29" text-anchor="end" class="mono">Peak '
         f'<tspan fill="{c["accent"]}" font-weight="600">{short(n["peak"])}</tspan> ({n["peak_day"]})</text>',
         f'<line x1="0" y1="{HEAD_H}" x2="{W}" y2="{HEAD_H}" stroke="{c["line"]}"/>',
     ]
 
-    # four numbers in a row
+    # four big numbers
     cells = [("TOKENS", short(n["tokens"]), ""), ("EST. COST", money(n["cost"]), ""),
              ("ACTIVE DAYS", str(n["active"]), f' / {n["span"]}'), ("LONGEST STREAK", f'{n["streak"]}d', "")]
-    cell_w = W / 4
     for i, (label, value, extra) in enumerate(cells):
-        x = i * cell_w + PAD
+        x = i * W / 4
         if i:
-            out.append(f'<line x1="{i * cell_w}" y1="{HEAD_H}" x2="{i * cell_w}" y2="{pic_y}" stroke="{c["line"]}"/>')
-        out.append(f'<text x="{x}" y="{HEAD_H + 25}" font-family="{MONO}" font-size="10.5" letter-spacing="0.8" fill="{c["sub"]}">{label}</text>')
-        out.append(f'<text x="{x}" y="{HEAD_H + 53}" font-family="{MONO}" font-size="23" font-weight="700" fill="{c["text"]}">{value}'
-                   f'<tspan font-size="12" font-weight="400" fill="{c["sub"]}">{extra}</tspan></text>')
-    out.append(f'<line x1="0" y1="{pic_y}" x2="{W}" y2="{pic_y}" stroke="{c["line"]}"/>')
+            out.append(f'<line x1="{x:g}" y1="{HEAD_H}" x2="{x:g}" y2="{KPI_END}" stroke="{c["line"]}"/>')
+        extra = f'<tspan class="kpi-sub">{extra}</tspan>' if extra else ""
+        out.append(f'<text x="{x + PAD:g}" y="68" class="label">{label}</text>')
+        out.append(f'<text x="{x + PAD:g}" y="96" class="kpi">{value}{extra}</text>')
+    out.append(f'<line x1="0" y1="{KPI_END}" x2="{W}" y2="{KPI_END}" stroke="{c["line"]}"/>')
 
     # picture slot
     if image:
-        out.append(f'<image href="{image}" x="0" y="{pic_y}" width="{W}" height="{PIC_H}" '
+        out.append(f'<image href="{image}" x="0" y="{KPI_END}" width="{W}" height="{PIC_H}" '
                    f'preserveAspectRatio="xMidYMid slice" clip-path="url(#slot)"/>')
         out.append(f'<line x1="0" y1="{list_y}" x2="{W}" y2="{list_y}" stroke="{c["line"]}"/>')
 
-    # model list: columns are name, tokens, bar, share, cost
-    head_y = list_y + 27
-    col_tokens, bar_x, bar_w, col_share, col_cost = 326, 344, 330, 742, W - PAD
-    label = f'font-family="{MONO}" font-size="10.5" letter-spacing="0.8" fill="{c["sub"]}"'
-    out.append(f'<text x="{PAD}" y="{head_y}" {label}>TOP {len(n["top"])} MODELS</text>')
-    out.append(f'<text x="{col_tokens}" y="{head_y}" text-anchor="end" {label}>TOKENS</text>')
-    out.append(f'<text x="{col_share}" y="{head_y}" text-anchor="end" {label}>SHARE</text>')
-    out.append(f'<text x="{col_cost}" y="{head_y}" text-anchor="end" {label}>EST. COST</text>')
+    # model list: name, tokens, bar, share, cost
+    head_y = list_y + 24
+    out.append(f'<text x="{PAD}" y="{head_y}" class="label">TOP {len(n["top"])} MODELS</text>')
+    out.append(f'<text x="382" y="{head_y}" text-anchor="end" class="axis">TOKENS</text>')
+    out.append(f'<text x="876" y="{head_y}" text-anchor="end" class="axis">SHARE</text>')
+    out.append(f'<text x="{W - PAD}" y="{head_y}" text-anchor="end" class="axis">EST. COST</text>')
     biggest = n["top"][0][1]["cost"]
     for i, (name, m) in enumerate(n["top"]):
-        y = head_y + 24 + i * ROW_H
-        share = m["cost"] / n["cost"]
-        out.append(f'<text x="{PAD}" y="{y}" font-family="{MONO}" font-size="11.5" fill="{c["sub"]}">{i + 1}</text>')
-        out.append(f'<text x="{PAD + 20}" y="{y}" font-family="{SANS}" font-size="13.5" font-weight="600" fill="{c["text"]}">{name}</text>')
-        out.append(f'<text x="{col_tokens}" y="{y}" text-anchor="end" font-family="{MONO}" font-size="12" fill="{c["sub"]}">{short(m["tokens"])}</text>')
-        out.append(f'<rect x="{bar_x}" y="{y - 7}" width="{bar_w}" height="4" rx="2" fill="{c["track"]}"/>')
-        out.append(f'<rect x="{bar_x}" y="{y - 7}" width="{max(3, bar_w * m["cost"] / biggest):.1f}" height="4" rx="2" '
-                   f'fill="{c["bar"]}" opacity="{1 - i * 0.15:.2f}"/>')
-        out.append(f'<text x="{col_share}" y="{y}" text-anchor="end" font-family="{MONO}" font-size="12" fill="{c["sub"]}">{share:.1%}</text>')
-        out.append(f'<text x="{col_cost}" y="{y}" text-anchor="end" font-family="{MONO}" font-size="12.5" font-weight="700" fill="{c["text"]}">{money(m["cost"])}</text>')
+        y = head_y + ROW_H * (i + 1)
+        out.append(f'<text x="{PAD}" y="{y}" class="idx">{i + 1}</text>')
+        out.append(f'<text x="44" y="{y}" class="model">{name}</text>')
+        out.append(f'<text x="382" y="{y}" text-anchor="end" class="num">{short(m["tokens"])}</text>')
+        out.append(f'<rect x="{BAR_X}" y="{y - 8}" width="{BAR_W}" height="6" rx="2" fill="{c["track"]}"/>')
+        out.append(f'<rect x="{BAR_X}" y="{y - 8}" width="{max(3, BAR_W * m["cost"] / biggest):.1f}" height="6" rx="2" '
+                   f'fill="{c["bar"]}" opacity="{1 - i * 0.14:.2f}"/>')
+        out.append(f'<text x="876" y="{y}" text-anchor="end" class="num">{m["cost"] / n["cost"]:.1%}</text>')
+        out.append(f'<text x="{W - PAD}" y="{y}" text-anchor="end" class="cost">{money(m["cost"])}</text>')
     out.append("</svg>")
     return "\n".join(out)
 
