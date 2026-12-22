@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="980" height="440" viewBox="0 0 980 440" font-family="'Blue Sky Standard', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="300" role="img" aria-label="Vibe Coding 2026, drawn as a vinyl record: about 8.32B tokens, 338 active days">
 <defs>
-        <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#04070d"/><stop offset="1" stop-color="#0a1a2e"/>
-        </linearGradient>
           <clipPath id="card"><rect x="1" y="1" width="978" height="438" rx="8"/></clipPath>
         </defs>
         <style>
@@ -16,7 +13,7 @@
         .row { font-size: 13.5px; }
         .dim { fill: #3a526c; }
         </style>
-<rect x="0.5" y="0.5" width="979" height="439" rx="8" fill="url(#night)" stroke="#16304a"/>
+<rect x="0.5" y="0.5" width="979" height="439" rx="8" fill="#0d1117" stroke="#30363d"/>
 <g clip-path="url(#card)">
 <g class="g" fill="#e2ebf3">
 <text x="435.7 439.9" y="32.5">@@</text>
@@ -553,7 +550,7 @@
 </g>
 <text x="496" y="52" class="title">VIBE CODING</text>
 <text x="950" y="52" text-anchor="end" class="note">2025-11-26 — 2026-12-23</text>
-<line x1="496" y1="70" x2="950" y2="70" stroke="#16304a"/>
+<line x1="496" y1="70" x2="950" y2="70" stroke="#21262d"/>
 <text x="496" y="98" class="small">TOKENS</text>
 <text x="496" y="131" class="big">~8.32B<tspan class="note"></tspan></text>
 <text x="609.5" y="98" class="small">EST. COST</text>
@@ -562,7 +559,7 @@
 <text x="723" y="131" class="big">338<tspan class="note"> / 393</tspan></text>
 <text x="836.5" y="98" class="small">LONGEST STREAK</text>
 <text x="836.5" y="131" class="big">135d<tspan class="note"></tspan></text>
-<line x1="496" y1="154" x2="950" y2="154" stroke="#16304a"/>
+<line x1="496" y1="154" x2="950" y2="154" stroke="#21262d"/>
 <text x="496" y="184" class="small">TOP 5 MODELS</text>
 <text x="866" y="184" text-anchor="end" class="small">TOKENS</text>
 <text x="950" y="184" text-anchor="end" class="small">EST. COST</text>

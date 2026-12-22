@@ -42,7 +42,8 @@ BEND = 24                    # the arm bends this many degrees towards the centr
 SHEEN = (215, 35)            # the two streaks of light on the record, in degrees from the far side
 
 SANS = "'Blue Sky Standard', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
-TEXT, SUB, DIM, LINE, ACCENT = "#eaf4ff", "#7f9bb8", "#3a526c", "#16304a", "#7cc4ff"
+PAGE, BORDER = "#0d1117", "#30363d"   # GitHub's own dark page colour and border colour
+TEXT, SUB, DIM, LINE, ACCENT = "#eaf4ff", "#7f9bb8", "#3a526c", "#21262d", "#7cc4ff"
 BLUE = ["#12304f", "#2f7fd0", "#a9d6ff"]    # dark groove -> lit groove -> glint (the arm stays the whitest)
 STEEL = ["#232b35", "#74808e", "#d3d9e0"]   # the same, for estimated days
 PAPER = ["#1c4a7a", "#5aa7ee", "#eaf6ff"]   # the label in the middle
@@ -318,9 +319,6 @@ def render(data):
         f'font-family="{SANS}" font-weight="300" role="img" aria-label="Vibe Coding {today.year}, drawn as a '
         f'vinyl record: about {short(all_tokens)} tokens, {n["active"]} active days">',
         f'''<defs>
-        <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#04070d"/><stop offset="1" stop-color="#0a1a2e"/>
-        </linearGradient>
           <clipPath id="card"><rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="8"/></clipPath>
         </defs>
         <style>
@@ -334,7 +332,7 @@ def render(data):
         .row {{ font-size: 13.5px; }}
         .dim {{ fill: {DIM}; }}
         </style>''',
-        f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="8" fill="url(#night)" stroke="{LINE}"/>',
+        f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="8" fill="{PAGE}" stroke="{BORDER}"/>',
     ]
 
     # the picture: one <text> per row and colour, each character placed by its own x
