@@ -6,6 +6,7 @@ time. This script reads it and writes data/recovered.json with:
 
   prompt_days  every day a prompt was sent (a real record)
   estimated    tokens and cost per model for the two lost periods (an estimate)
+  estimated_days  the same estimate, as tokens per lost day
 
 How the estimate works: on both sides of a lost period there is a measured
 period. Each gives two facts: how many tokens (and dollars) one prompt used on
@@ -74,6 +75,7 @@ if __name__ == "__main__":
     usage = measured_per_day(load())
 
     estimated = collections.defaultdict(lambda: [0.0, 0.0])   # model -> [tokens, cost]
+    estimated_days = {}                                        # day -> tokens
     periods = []
     for lost, before, after in LOST:
         start, end = (datetime.date.fromisoformat(d) for d in lost)
@@ -82,8 +84,11 @@ if __name__ == "__main__":
                  (per_prompt(usage, prompts, after), model_shares(usage, after[0]))]
         tokens_before = sum(use[0] for use in estimated.values())
         for i in range((end - start).days + 1):
-            sent = prompts[(start + datetime.timedelta(days=i)).isoformat()]
+            day = (start + datetime.timedelta(days=i)).isoformat()
+            sent = prompts[day]
             w = i / (end - start).days   # 0 on the first lost day, 1 on the last
+            if sent:
+                estimated_days[day] = round(sent * ((1 - w) * sides[0][0][0] + w * sides[1][0][0]))
             for weight, (rate, shares) in zip((1 - w, w), sides):
                 for model, share in shares.items():
                     estimated[model][0] += sent * weight * rate[0] * share
@@ -98,6 +103,7 @@ if __name__ == "__main__":
         "prompt_days": sorted(prompts),
         "estimated": {model: {"tokens": round(tokens), "cost": round(cost, 2)}
                       for model, (tokens, cost) in sorted(estimated.items())},
+        "estimated_days": estimated_days,
         "lost_periods": periods,
     }
     RECOVERED.parent.mkdir(exist_ok=True)
