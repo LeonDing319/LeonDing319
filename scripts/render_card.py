@@ -5,6 +5,10 @@ Reads public usage numbers from Tokscale, then writes two SVG files
 image at assets/cover.png (or .jpg, 1960 x 700) and it is placed there.
 Without an image the slot is left out.
 
+Some token logs were lost. data/recovered.json (made by recover_history.py)
+adds back the days that had prompts, and an estimate of the lost tokens.
+The estimate is always shown apart from the measured total, marked "est.".
+
 Run:  python3 scripts/render_card.py
 """
 import base64
@@ -19,6 +23,7 @@ USER = "LeonDing319"
 API = f"https://tokscale.ai/api/users/{USER}"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
+RECOVERED = ROOT / "data" / "recovered.json"
 
 # Layout, in SVG units. The card is 980 wide; the picture slot is 980 x 350 (2.8 : 1).
 W, PAD = 980, 24
@@ -93,8 +98,11 @@ def nice_name(model):
 
 def numbers(data):
     """Everything the card shows, worked out from the raw data."""
+    recovered = json.loads(RECOVERED.read_text())
     days = [d for d in data["contributions"] if d["totals"]["tokens"] > 0]
-    dates = sorted(datetime.date.fromisoformat(d["date"]) for d in days)
+    # active = a day with measured tokens, or a day with prompts in the history
+    dates = sorted({datetime.date.fromisoformat(d["date"]) for d in days}
+                   | {datetime.date.fromisoformat(d) for d in recovered["prompt_days"]})
     streak = run = 1
     for a, b in zip(dates, dates[1:]):
         run = run + 1 if (b - a).days == 1 else 1
@@ -110,6 +118,7 @@ def numbers(data):
 
     return dict(
         tokens=data["stats"]["totalTokens"], cost=data["stats"]["totalCost"],
+        estimate=recovered["estimated_tokens"],
         start=dates[0], end=dates[-1], active=len(dates),
         span=(dates[-1] - dates[0]).days + 1, streak=streak,
         peak=peak["totals"]["tokens"],
@@ -134,7 +143,8 @@ def render(n, c):
     height = list_y + 46 + ROW_H * len(n["top"])
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{height}" viewBox="0 0 {W} {height}" '
-        f'font-family="{SANS}" role="img" aria-label="Vibe Coding: {short(n["tokens"])} tokens, '
+        f'font-family="{SANS}" role="img" aria-label="Vibe Coding: about {short(n["tokens"] + n["estimate"])} tokens '
+        f'({short(n["estimate"])} of them estimated), '
         f'{money(n["cost"])} estimated cost, {n["active"]} active days">',
         f'<style>{style(c)}</style>',
         f'<defs><clipPath id="slot"><rect x="1" y="{KPI_END}" width="{W - 2}" height="{PIC_H}"/></clipPath></defs>',
@@ -148,7 +158,8 @@ def render(n, c):
     ]
 
     # four big numbers
-    cells = [("TOKENS", short(n["tokens"]), ""), ("EST. COST", money(n["cost"]), ""),
+    cells = [("TOKENS", "~" + short(n["tokens"] + n["estimate"]), f' ({short(n["estimate"])} est.)'),
+             ("EST. COST", money(n["cost"]), ""),
              ("ACTIVE DAYS", str(n["active"]), f' / {n["span"]}'), ("LONGEST STREAK", f'{n["streak"]}d', "")]
     for i, (label, value, extra) in enumerate(cells):
         x = i * W / 4
@@ -191,6 +202,7 @@ if __name__ == "__main__":
     ASSETS.mkdir(exist_ok=True)
     for theme, colors in THEMES.items():
         (ASSETS / f"vibe-coding-{theme}.svg").write_text(render(n, colors), encoding="utf-8")
-    print(f'{short(n["tokens"])} tokens, {money(n["cost"])}, {n["active"]}/{n["span"]} days, streak {n["streak"]}d')
+    print(f'{short(n["tokens"])} measured + {short(n["estimate"])} estimated tokens, {money(n["cost"])}, '
+          f'{n["active"]}/{n["span"]} days, streak {n["streak"]}d')
     for name, m in n["top"]:
         print(f'  {name}: {short(m["tokens"])}, {money(m["cost"])}')
