@@ -23,21 +23,22 @@ import sys
 from render_card import ASSETS, MONO, RECOVERED, load, money, numbers, short
 
 W, H = 980, 440
-AREA = (1, 16, 478, 426)     # the part of the card the picture may fill: left, top, right, bottom
-CROP = 0.1                   # this much of the record is cut off by the left edge, as in a close photo
-CELL_W, CELL_H = 3.7, 7.4    # one character cell; text is about twice as tall as wide
+AREA = (1, 1, 476, 439)      # the part of the card the picture may fill: left, top, right, bottom
+CENTRE, RADIUS = (130, 214), 250   # where the middle of the record sits on the card, and how big it is.
+                                   # It is a close shot: the left of the record runs off the card.
+CELL_W, CELL_H = 4.2, 8.4    # one character cell; text is about twice as tall as wide
 
 # The scene. Lengths are in record radiuses; x goes right, y up, z towards the viewer.
-EYE = (3.36, 9.9, 9.41)      # where we look from: far away, in front, a little to the right, 45 degrees up
-LOOK_AT = (0.3, 0.0, 0.0)
-BOX = (-1.14, 1.5, -1.3, 1.12)     # the top of the box: x from, x to, z from, z to
-BOX_H = 0.4                  # how tall the box is
-PLATTER_H = 0.1              # the record lies this high above the box
+YAW, PITCH, ROLL = 0, 33, 0  # the camera, in degrees: straight in front, looking down, not tilted
+DISTANCE = 40                # how far away the camera is; closer means stronger perspective
+BOX = (-1.3, 1.26, -1.2, 1.08)     # the top of the box: x from, x to, z from, z to
+BOX_H = 0.08                 # the box is a thin slab under the platter
+PLATTER_H = 0.05             # the record lies this high above the box
 R_GROOVE, R_LABEL = 0.95, 0.33     # the grooves lie between these two radiuses
 RING = (R_GROOVE - R_LABEL) / 12
-PIVOT = (1.1, -1.0)          # where the tonearm turns (x, z)
-NEEDLE = (0.10, 0.34)        # where the needle touches the record (x, z): on the innermost groove
-BEND = 32                    # the arm bends this many degrees towards the centre near its head
+PIVOT = (1.1, -0.87)         # where the tonearm turns (x, z)
+NEEDLE = (0.30, 0.19)        # where the needle touches the record (x, z): on the innermost groove
+BEND = 24                    # the arm bends this many degrees towards the centre near its head
 SHEEN = (215, 35)            # the two streaks of light on the record, in degrees from the far side
 
 SANS = "'Blue Sky Standard', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -95,15 +96,24 @@ def unit(a):
     return tuple(v / math.sqrt(dot(a, a)) for v in a)
 
 
+def rad(name):
+    return math.radians(name)
+
+
+LOOK_AT = (0.0, 0.0, 0.0)
+EYE = (DISTANCE * math.sin(rad(YAW)) * math.cos(rad(PITCH)), DISTANCE * math.sin(rad(PITCH)),
+       DISTANCE * math.cos(rad(YAW)) * math.cos(rad(PITCH)))
 FORWARD = unit(sub(LOOK_AT, EYE))
 RIGHT = unit(cross(FORWARD, (0, 1, 0)))
 UP = cross(RIGHT, FORWARD)
+ROLL_COS, ROLL_SIN = math.cos(rad(ROLL)), math.sin(rad(ROLL))
 
 
 def flat(point):
     """Where a point of the scene appears to the eye, before fitting it to the card."""
     v = sub(point, EYE)
-    return dot(v, RIGHT) / dot(v, FORWARD), -dot(v, UP) / dot(v, FORWARD)
+    fx, fy = dot(v, RIGHT) / dot(v, FORWARD), -dot(v, UP) / dot(v, FORWARD)
+    return fx * ROLL_COS + fy * ROLL_SIN, -fx * ROLL_SIN + fy * ROLL_COS   # tilt the camera: right side up
 
 
 def arm_points():
@@ -120,27 +130,21 @@ def arm_points():
     tube = math.hypot(bend_at[0] - px, bend_at[1] - pz)
     tx, tz = (bend_at[0] - px) / tube, (bend_at[1] - pz) / tube
     return {
-        "foot": (px, 0, pz), "pivot": (px, 0.17, pz),
-        "bend": (bend_at[0], 0.17, bend_at[1]),
-        "shell": (nx - hx * 0.2, 0.16, nz - hz * 0.2),            # the head starts here
-        "tip": (nx + hx * 0.04, 0.14, nz + hz * 0.04),
-        "weight_from": (px - tx * 0.1, 0.17, pz - tz * 0.1),      # the counterweight, behind the pivot
-        "weight_to": (px - tx * 0.34, 0.17, pz - tz * 0.34),
+        "foot": (px, 0, pz), "pivot": (px, 0.13, pz),
+        "bend": (bend_at[0], 0.13, bend_at[1]),
+        "shell": (nx - hx * 0.2, 0.11, nz - hz * 0.2),            # the head starts here
+        "tip": (nx + hx * 0.04, 0.09, nz + hz * 0.04),
+        "weight_from": (px - tx * 0.12, 0.13, pz - tz * 0.12),    # the counterweight, behind the pivot
+        "weight_to": (px - tx * 0.34, 0.13, pz - tz * 0.34),
     }
 
 
 def fit():
-    """Scale and place the scene: the arm and the near corner of the box in view, the record cut on the left."""
-    x0, x1, z0, z1 = BOX
-    rim = [flat((math.sin(a / 10), PLATTER_H, math.cos(a / 10))) for a in range(63)]
-    rest = [flat(p) for p in list(arm_points().values()) + [(x1, 0, z1), (x1, -BOX_H, z1), (x1, 0, z0)]]
-    rim_x = [p[0] for p in rim]
-    lo_x = min(rim_x) + CROP * (max(rim_x) - min(rim_x))
-    hi_x = max(p[0] for p in rim + rest)
-    ys = [p[1] for p in rim + rest]
-    left, top, right, bottom = AREA
-    scale = min((right - left) / (hi_x - lo_x), (bottom - top) / (max(ys) - min(ys)))
-    return scale, left - scale * lo_x, (top + bottom) / 2 - scale * (max(ys) + min(ys)) / 2
+    """Scale and place the scene so the record has the size and place set by RADIUS and CENTRE."""
+    rim = [flat((math.sin(a / 10), PLATTER_H, math.cos(a / 10)))[0] for a in range(63)]
+    scale = RADIUS / ((max(rim) - min(rim)) / 2)
+    cx, cy = flat((0, PLATTER_H, 0))
+    return scale, CENTRE[0] - scale * cx, CENTRE[1] - scale * cy
 
 
 SCALE, SHIFT_X, SHIFT_Y = fit()
@@ -154,7 +158,8 @@ def on_card(point):
 
 def sight(x, y):
     """The direction of the line from the eye through this place on the card."""
-    fx, fy = (x - SHIFT_X) / SCALE, (y - SHIFT_Y) / SCALE
+    rx, ry = (x - SHIFT_X) / SCALE, (y - SHIFT_Y) / SCALE
+    fx, fy = rx * ROLL_COS - ry * ROLL_SIN, rx * ROLL_SIN + ry * ROLL_COS   # undo the tilt of the camera
     return tuple(FORWARD[i] + fx * RIGHT[i] - fy * UP[i] for i in range(3))
 
 
@@ -174,11 +179,11 @@ def arm_parts():
     """The tonearm as lines on the card: (from, to, half width, character, brightness)."""
     p = {name: on_card(point) for name, point in arm_points().items()}
     return [
-        (p["shell"], p["tip"], 7.5, "#", 1),                                  # the head, wider than the tube
-        (p["bend"], p["shell"], 4.2, line_char(p["bend"], p["shell"]), 1),    # the bent part
-        (p["pivot"], p["bend"], 4.2, line_char(p["pivot"], p["bend"]), 1),    # the straight tube
-        (p["weight_from"], p["weight_to"], 9.5, "@", 0.6),
-        (p["foot"], p["pivot"], 10.5, "O", 0.75),                             # the post the arm turns on
+        (p["shell"], p["tip"], 10, "#", 1),                                   # the head, wider than the tube
+        (p["bend"], p["shell"], 5, line_char(p["bend"], p["shell"]), 1),      # the bent part
+        (p["pivot"], p["bend"], 5, line_char(p["pivot"], p["bend"]), 1),      # the straight tube
+        (p["weight_from"], p["weight_to"], 12, "@", 0.55),
+        (p["foot"], p["pivot"], 9, "#", 0.7),                                 # the post the arm turns on
     ]
 
 
@@ -195,7 +200,7 @@ def tonearm(x, y):
         away = math.hypot(x - ax - along * (bx - ax), y - ay - along * (by - ay))
         if away < half:
             return char, shade(METAL, tone)
-        near = near or away < half + 5.5
+        near = near or away < half + 6
     return BLANK if near else None
 
 
@@ -249,16 +254,23 @@ def scene(x, y, measured, estimated, today, turn):
     # the top of the box, with a lit rim along the two edges that face us
     px, _, pz = hit(-EYE[1] / d[1])
     if x0 <= px <= x1 and z0 <= pz <= z1:
-        if math.hypot(px - (x1 - 0.2), pz - (z1 - 0.2)) < 0.055:
+        if math.hypot(px - PIVOT[0], pz - PIVOT[1]) < 0.12:
+            return "o", shade(METAL, 0.25)               # the round base of the tonearm
+        if math.hypot(px - 1.1, pz - 0.84) < 0.045:
             return "o", shade(METAL, 0.3)                # the start button
-        if min(z1 - pz, x1 - px) < 0.04:
-            return "=", shade(BLUE, 0.7)
-        return ".", shade(BLUE, 0.1)
+        # The top of the box stays empty, so the record and the arm stand out. Only its edges are drawn.
+        if z1 - pz < 0.07:
+            return "=", shade(BLUE, 0.6)                 # the front edge, lit
+        if x1 - px < 0.02:
+            return "|", shade(BLUE, 0.3)                 # the right edge
+        if pz - z0 < 0.07:
+            return "·", shade(BLUE, 0.3)                 # the far edge, faint
+        return None
 
     # the two sides of the box that face us
     px, py, pz = hit((z1 - EYE[2]) / d[2])               # the front
     if x0 <= px <= x1 and -BOX_H <= py <= 0:
-        return "|", shade(BLUE, 0.34 + 0.5 * py)
+        return "|", shade(BLUE, 0.24 + 0.5 * py)
     px, py, pz = hit((x1 - EYE[0]) / d[0])               # the right side
     if z0 <= pz <= z1 and -BOX_H <= py <= 0:
         return ":", shade(BLUE, 0.2 + 0.4 * py)
