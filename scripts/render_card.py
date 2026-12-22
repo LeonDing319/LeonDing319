@@ -6,8 +6,8 @@ image at assets/cover.png (or .jpg, 1960 x 700) and it is placed there.
 Without an image the slot is left out.
 
 Some token logs were lost. data/recovered.json (made by recover_history.py)
-adds back the days that had prompts, and an estimate of the lost tokens.
-The estimate is always shown apart from the measured total, marked "est.".
+adds back the days that had prompts, and an estimate of the lost use per
+model. Any number that includes an estimate is marked with "~" or "est.".
 
 Run:  python3 scripts/render_card.py
 """
@@ -111,14 +111,20 @@ def numbers(data):
 
     models = {}  # same model under different labels is added together
     for m in data["modelUsage"]:
-        row = models.setdefault(nice_name(m["model"]), {"tokens": 0, "cost": 0.0})
+        row = models.setdefault(nice_name(m["model"]), {"tokens": 0, "cost": 0.0, "est": False})
         row["tokens"] += m["tokens"]
         row["cost"] += m["cost"]
+    for model, use in recovered["estimated"].items():   # the lost periods, estimated
+        row = models.setdefault(nice_name(model), {"tokens": 0, "cost": 0.0, "est": False})
+        row["tokens"] += use["tokens"]
+        row["cost"] += use["cost"]
+        row["est"] = True
     top = sorted(models.items(), key=lambda kv: -kv[1]["cost"])[:5]
 
     return dict(
         tokens=data["stats"]["totalTokens"], cost=data["stats"]["totalCost"],
-        estimate=recovered["estimated_tokens"],
+        est_tokens=sum(use["tokens"] for use in recovered["estimated"].values()),
+        est_cost=sum(use["cost"] for use in recovered["estimated"].values()),
         start=dates[0], end=dates[-1], active=len(dates),
         span=(dates[-1] - dates[0]).days + 1, streak=streak,
         peak=peak["totals"]["tokens"],
@@ -143,9 +149,9 @@ def render(n, c):
     height = list_y + 46 + ROW_H * len(n["top"])
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{height}" viewBox="0 0 {W} {height}" '
-        f'font-family="{SANS}" role="img" aria-label="Vibe Coding: about {short(n["tokens"] + n["estimate"])} tokens '
-        f'({short(n["estimate"])} of them estimated), '
-        f'{money(n["cost"])} estimated cost, {n["active"]} active days">',
+        f'font-family="{SANS}" role="img" aria-label="Vibe Coding: about {short(n["tokens"] + n["est_tokens"])} tokens '
+        f'({short(n["est_tokens"])} of them estimated), '
+        f'{money(n["cost"] + n["est_cost"])} estimated cost, {n["active"]} active days">',
         f'<style>{style(c)}</style>',
         f'<defs><clipPath id="slot"><rect x="1" y="{KPI_END}" width="{W - 2}" height="{PIC_H}"/></clipPath></defs>',
         f'<rect x="0.5" y="0.5" width="{W - 1}" height="{height - 1}" rx="6" fill="{c["bg"]}" stroke="{c["border"]}"/>',
@@ -158,8 +164,8 @@ def render(n, c):
     ]
 
     # four big numbers
-    cells = [("TOKENS", "~" + short(n["tokens"] + n["estimate"]), f' ({short(n["estimate"])} est.)'),
-             ("EST. COST", money(n["cost"]), ""),
+    cells = [("TOKENS", "~" + short(n["tokens"] + n["est_tokens"]), f' ({short(n["est_tokens"])} est.)'),
+             ("EST. COST", "~" + money(n["cost"] + n["est_cost"]), f' ({money(n["est_cost"])} est.)'),
              ("ACTIVE DAYS", str(n["active"]), f' / {n["span"]}'), ("LONGEST STREAK", f'{n["streak"]}d', "")]
     for i, (label, value, extra) in enumerate(cells):
         x = i * W / 4
@@ -187,12 +193,13 @@ def render(n, c):
         y = head_y + ROW_H * (i + 1)
         out.append(f'<text x="{PAD}" y="{y}" class="idx">{i + 1}</text>')
         out.append(f'<text x="44" y="{y}" class="model">{name}</text>')
-        out.append(f'<text x="382" y="{y}" text-anchor="end" class="num">{short(m["tokens"])}</text>')
+        mark = "~" if m["est"] else ""   # this row includes estimated use
+        out.append(f'<text x="382" y="{y}" text-anchor="end" class="num">{mark}{short(m["tokens"])}</text>')
         out.append(f'<rect x="{BAR_X}" y="{y - 8}" width="{BAR_W}" height="6" rx="2" fill="{c["track"]}"/>')
         out.append(f'<rect x="{BAR_X}" y="{y - 8}" width="{max(3, BAR_W * m["cost"] / biggest):.1f}" height="6" rx="2" '
                    f'fill="{c["bar"]}" opacity="{1 - i * 0.14:.2f}"/>')
-        out.append(f'<text x="876" y="{y}" text-anchor="end" class="num">{m["cost"] / n["cost"]:.1%}</text>')
-        out.append(f'<text x="{W - PAD}" y="{y}" text-anchor="end" class="cost">{money(m["cost"])}</text>')
+        out.append(f'<text x="876" y="{y}" text-anchor="end" class="num">{m["cost"] / (n["cost"] + n["est_cost"]):.1%}</text>')
+        out.append(f'<text x="{W - PAD}" y="{y}" text-anchor="end" class="cost">{mark}{money(m["cost"])}</text>')
     out.append("</svg>")
     return "\n".join(out)
 
@@ -202,7 +209,8 @@ if __name__ == "__main__":
     ASSETS.mkdir(exist_ok=True)
     for theme, colors in THEMES.items():
         (ASSETS / f"vibe-coding-{theme}.svg").write_text(render(n, colors), encoding="utf-8")
-    print(f'{short(n["tokens"])} measured + {short(n["estimate"])} estimated tokens, {money(n["cost"])}, '
+    print(f'{short(n["tokens"])} measured + {short(n["est_tokens"])} estimated tokens, '
+          f'{money(n["cost"])} + {money(n["est_cost"])}, '
           f'{n["active"]}/{n["span"]} days, streak {n["streak"]}d')
     for name, m in n["top"]:
         print(f'  {name}: {short(m["tokens"])}, {money(m["cost"])}')

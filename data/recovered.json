@@ -309,21 +309,32 @@
   "2026-12-22",
   "2026-12-23"
  ],
- "estimated_tokens": 2470527112,
+ "estimated": {
+  "claude-opus-4-7": {
+   "tokens": 934731000,
+   "cost": 891.22
+  },
+  "claude-opus-4-8": {
+   "tokens": 388314394,
+   "cost": 568.27
+  },
+  "claude-opus-5-5": {
+   "tokens": 1493782027,
+   "cost": 828.7
+  }
+ },
  "lost_periods": [
   {
    "from": "2026-05-26",
    "to": "2026-07-30",
    "prompts": 2514,
-   "tokens_per_prompt": 387877,
-   "estimated_tokens": 975122984
+   "estimated_tokens": 1085234934
   },
   {
    "from": "2026-09-01",
    "to": "2026-11-21",
    "prompts": 4544,
-   "tokens_per_prompt": 329094,
-   "estimated_tokens": 1495404128
+   "estimated_tokens": 1731592488
   }
  ]
 }
