@@ -24,26 +24,27 @@ from render_card import ASSETS, MONO, RECOVERED, load, money, numbers, short
 
 W, H = 980, 440
 AREA = (1, 1, 476, 439)      # the part of the card the picture may fill: left, top, right, bottom
-CENTRE, RADIUS = (130, 214), 250   # where the middle of the record sits on the card, and how big it is.
+CENTRE, RADIUS = (30, 250), 255   # where the middle of the record sits on the card, and how big it is.
                                    # It is a close shot: the left of the record runs off the card.
 CELL_W, CELL_H = 4.2, 8.4    # one character cell; text is about twice as tall as wide
 
 # The scene. Lengths are in record radiuses; x goes right, y up, z towards the viewer.
-YAW, PITCH, ROLL = 0, 33, 0  # the camera, in degrees: straight in front, looking down, not tilted
-DISTANCE = 40                # how far away the camera is; closer means stronger perspective
-BOX = (-1.3, 1.26, -1.2, 1.08)     # the top of the box: x from, x to, z from, z to
-BOX_H = 0.08                 # the box is a thin slab under the platter
+YAW, PITCH, ROLL = -35, 30, 0   # the camera, in degrees: from the front left, looking down, not tilted
+DISTANCE = 8                 # how far away the camera is; closer means stronger perspective
+BOX = (-1.25, 1.36, -1.15, 1.08)   # the top of the box: x from, x to, z from, z to
+BOX_H = 0.06                 # the box is a thin slab under the platter
 PLATTER_H = 0.05             # the record lies this high above the box
 R_GROOVE, R_LABEL = 0.95, 0.33     # the grooves lie between these two radiuses
 RING = (R_GROOVE - R_LABEL) / 12
-PIVOT = (1.1, -0.87)         # where the tonearm turns (x, z)
+PIVOT = (1.2, -0.2)          # where the tonearm turns (x, z)
 NEEDLE = (0.30, 0.19)        # where the needle touches the record (x, z): on the innermost groove
 BEND = 24                    # the arm bends this many degrees towards the centre near its head
-SHEEN = (215, 35)            # the two streaks of light on the record, in degrees from the far side
+SHEEN = (140, 320)           # the two streaks of light on the record, in degrees from the far side
 
 SANS = "'Blue Sky Standard', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 PAGE, BORDER = "#0d1117", "#30363d"   # GitHub's own dark page colour and border colour
-TEXT, SUB, DIM, LINE, ACCENT = "#eaf4ff", "#7f9bb8", "#3a526c", "#21262d", "#7cc4ff"
+TEXT, SUB, DIM, LINE = "#e6edf3", "#8b949e", "#6e7681", "#21262d"   # the same as the card that is live now
+TRACK, BAR = "#161b22", "#94a3b8"     # the bars of the model list
 BLUE = ["#12304f", "#2f7fd0", "#a9d6ff"]    # dark groove -> lit groove -> glint (the arm stays the whitest)
 STEEL = ["#232b35", "#74808e", "#d3d9e0"]   # the same, for estimated days
 PAPER = ["#1c4a7a", "#5aa7ee", "#eaf6ff"]   # the label in the middle
@@ -127,13 +128,13 @@ def arm_points():
         c, s = math.cos(math.radians(bend)), math.sin(math.radians(bend))
         turned.append((dx * c - dz * s, dx * s + dz * c))
     hx, hz = max(turned, key=lambda h: -h[0] * nx - h[1] * nz)
-    bend_at = (nx - hx * 0.42, nz - hz * 0.42)
+    bend_at = (nx - hx * 0.32, nz - hz * 0.32)
     tube = math.hypot(bend_at[0] - px, bend_at[1] - pz)
     tx, tz = (bend_at[0] - px) / tube, (bend_at[1] - pz) / tube
     return {
         "foot": (px, 0, pz), "pivot": (px, 0.13, pz),
         "bend": (bend_at[0], 0.13, bend_at[1]),
-        "shell": (nx - hx * 0.2, 0.11, nz - hz * 0.2),            # the head starts here
+        "shell": (nx - hx * 0.18, 0.11, nz - hz * 0.18),           # the head starts here
         "tip": (nx + hx * 0.04, 0.09, nz + hz * 0.04),
         "weight_from": (px - tx * 0.12, 0.13, pz - tz * 0.12),    # the counterweight, behind the pivot
         "weight_to": (px - tx * 0.34, 0.13, pz - tz * 0.34),
@@ -189,6 +190,9 @@ def arm_parts():
 
 
 ARM = arm_parts()
+# the characters for the edges of the box, each following the edge's direction on the card
+FRONT_EDGE = line_char(on_card((BOX[0], 0, BOX[3])), on_card((BOX[1], 0, BOX[3])))
+RIGHT_EDGE = line_char(on_card((BOX[1], 0, BOX[2])), on_card((BOX[1], 0, BOX[3])))
 BLANK = (" ", None)
 
 
@@ -257,13 +261,13 @@ def scene(x, y, measured, estimated, today, turn):
     if x0 <= px <= x1 and z0 <= pz <= z1:
         if math.hypot(px - PIVOT[0], pz - PIVOT[1]) < 0.12:
             return "o", shade(METAL, 0.25)               # the round base of the tonearm
-        if math.hypot(px - 1.1, pz - 0.84) < 0.045:
+        if math.hypot(px - 1.08, pz - 0.82) < 0.045:
             return "o", shade(METAL, 0.3)                # the start button
         # The top of the box stays empty, so the record and the arm stand out. Only its edges are drawn.
         if z1 - pz < 0.07:
-            return "=", shade(BLUE, 0.6)                 # the front edge, lit
-        if x1 - px < 0.02:
-            return "|", shade(BLUE, 0.3)                 # the right edge
+            return FRONT_EDGE, shade(BLUE, 0.6)          # the front edge, lit
+        if x1 - px < 0.03:
+            return RIGHT_EDGE, shade(BLUE, 0.35)         # the right edge
         if pz - z0 < 0.07:
             return "·", shade(BLUE, 0.3)                 # the far edge, faint
         return None
@@ -272,7 +276,8 @@ def scene(x, y, measured, estimated, today, turn):
     px, py, pz = hit((z1 - EYE[2]) / d[2])               # the front
     if x0 <= px <= x1 and -BOX_H <= py <= 0:
         return "|", shade(BLUE, 0.24 + 0.5 * py)
-    px, py, pz = hit((x1 - EYE[0]) / d[0])               # the right side
+    side = x0 if EYE[0] < x0 else x1                     # the left or right side, whichever faces us
+    px, py, pz = hit((side - EYE[0]) / d[0])
     if z0 <= pz <= z1 and -BOX_H <= py <= 0:
         return ":", shade(BLUE, 0.2 + 0.4 * py)
     return None
@@ -359,7 +364,7 @@ def render(data):
         out.append(f'<text x="{x:g}" y="131" class="big">{value}<tspan class="note">{extra}</tspan></text>')
     out.append(f'<line x1="{x0}" y1="154" x2="{x1}" y2="154" stroke="{LINE}"/>')
 
-    # the models, each with a bar of 16 characters
+    # the models, each with a thin bar: the longest for the most spent, each one a little fainter
     out.append(f'<text x="{x0}" y="184" class="small">TOP {len(n["top"])} MODELS</text>')
     out.append(f'<text x="{x1 - 84}" y="184" text-anchor="end" class="small">TOKENS</text>')
     out.append(f'<text x="{x1}" y="184" text-anchor="end" class="small">EST. COST</text>')
@@ -367,12 +372,12 @@ def render(data):
     for i, (name, m) in enumerate(n["top"]):
         y = 212 + i * 26
         mark = "~" if m["est"] else ""   # this row includes estimated use
-        full = max(1, round(16 * m["cost"] / biggest))
-        bar_x = " ".join(str(x0 + 168 + k * 7.5) for k in range(16))
+        bar_x, bar_w = x0 + 176, 124
         out.append(f'<text x="{x0}" y="{y}" class="row dim">{i + 1:02d}</text>')
         out.append(f'<text x="{x0 + 30}" y="{y}" class="row">{name}</text>')
-        out.append(f'<text x="{bar_x}" y="{y}" class="mono" fill="{ACCENT}">{"#" * full}'
-                   f'<tspan fill="{DIM}">{"." * (16 - full)}</tspan></text>')
+        out.append(f'<rect x="{bar_x}" y="{y - 8}" width="{bar_w}" height="6" rx="2" fill="{TRACK}"/>')
+        out.append(f'<rect x="{bar_x}" y="{y - 8}" width="{max(3, bar_w * m["cost"] / biggest):.1f}" height="6" rx="2" '
+                   f'fill="{BAR}" opacity="{1 - i * 0.14:.2f}"/>')
         out.append(f'<text x="{x1 - 84}" y="{y}" text-anchor="end" class="row" fill="{SUB}">{mark}{short(m["tokens"])}</text>')
         out.append(f'<text x="{x1}" y="{y}" text-anchor="end" class="row">{mark}{money(m["cost"])}</text>')
 
