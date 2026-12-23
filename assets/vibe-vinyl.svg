@@ -544,7 +544,7 @@
 <text x="496" y="212" class="row dim">01</text>
 <text x="526" y="212" class="row" fill="#f0f6fc">Claude Opus 4.7</text>
 <rect x="672" y="204" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="204" width="124.0" height="6" rx="2" fill="#8cc4f8"/>
+<rect x="672" y="204" width="124.0" height="6" rx="2" fill="#3f86cf"/>
 <text x="866" y="212" text-anchor="end" class="row" fill="#f0f6fc">2.05B</text>
 <text x="950" y="212" text-anchor="end" class="row" fill="#5f7791">$2.0K</text>
 </g>
@@ -552,7 +552,7 @@
 <text x="496" y="238" class="row dim">02</text>
 <text x="526" y="238" class="row" fill="#a9bbce">Claude Opus 5.5</text>
 <rect x="672" y="230" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="230" width="89.8" height="6" rx="2" fill="#75b3ee"/>
+<rect x="672" y="230" width="89.8" height="6" rx="2" fill="#3676b8"/>
 <text x="866" y="238" text-anchor="end" class="row" fill="#f0f6fc">3.02B</text>
 <text x="950" y="238" text-anchor="end" class="row" fill="#5f7791">$1.4K</text>
 </g>
@@ -560,7 +560,7 @@
 <text x="496" y="264" class="row dim">03</text>
 <text x="526" y="264" class="row" fill="#a9bbce">Claude Fable 5.2</text>
 <rect x="672" y="256" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="256" width="71.3" height="6" rx="2" fill="#5ea2e4"/>
+<rect x="672" y="256" width="71.3" height="6" rx="2" fill="#2e66a0"/>
 <text x="866" y="264" text-anchor="end" class="row" fill="#f0f6fc">1.87B</text>
 <text x="950" y="264" text-anchor="end" class="row" fill="#5f7791">$1.1K</text>
 </g>
@@ -568,7 +568,7 @@
 <text x="496" y="290" class="row dim">04</text>
 <text x="526" y="290" class="row" fill="#a9bbce">Claude Opus 4.8</text>
 <rect x="672" y="282" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="282" width="43.2" height="6" rx="2" fill="#4690da"/>
+<rect x="672" y="282" width="43.2" height="6" rx="2" fill="#265689"/>
 <text x="866" y="290" text-anchor="end" class="row" fill="#f0f6fc">479.5M</text>
 <text x="950" y="290" text-anchor="end" class="row" fill="#5f7791">$685</text>
 </g>
@@ -576,7 +576,7 @@
 <text x="496" y="316" class="row dim">05</text>
 <text x="526" y="316" class="row" fill="#a9bbce">Claude Opus 4.6</text>
 <rect x="672" y="308" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="308" width="22.1" height="6" rx="2" fill="#2f7fd0"/>
+<rect x="672" y="308" width="22.1" height="6" rx="2" fill="#1d4672"/>
 <text x="866" y="316" text-anchor="end" class="row" fill="#f0f6fc">418.5M</text>
 <text x="950" y="316" text-anchor="end" class="row" fill="#5f7791">$350</text>
 </g>

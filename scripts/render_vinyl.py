@@ -52,6 +52,7 @@ PAGE, BORDER = "#0d1117", "#30363d"   # GitHub's own dark page colour and border
 # Its greys lean blue and its title and bars use the record's own blue, so both halves belong together.
 TEXT, SOFT, SUB, DIM = "#f0f6fc", "#a9bbce", "#5f7791", "#3a4c62"
 LINE, TRACK, ACCENT = "#18222e", "#121b26", "#8cc4f8"
+BAR = ("#3f86cf", "#1d4672")          # the bars of the model list: from the first one to the last
 # Nothing on the record is pure white: white is kept for the head of the tonearm.
 BLUE = ["#12304f", "#2f7fd0", "#8cc4f8"]    # dark groove -> lit groove -> glint
 STEEL = ["#232b35", "#66727f", "#a3aebb"]   # the same, for estimated days
@@ -418,7 +419,7 @@ def render(data):
         out.append(f'<text x="{x0 + 30}" y="{y}" class="row" fill="{TEXT if i == 0 else SOFT}">{name}</text>')
         out.append(f'<rect x="{bar_x}" y="{y - 8}" width="{bar_w}" height="6" rx="2" fill="{TRACK}"/>')
         out.append(f'<rect x="{bar_x}" y="{y - 8}" width="{max(3, bar_w * m["cost"] / biggest):.1f}" height="6" rx="2" '
-                   f'fill="{blend(BLUE[2], BLUE[1], i / 4)}"/>')
+                   f'fill="{blend(BAR[0], BAR[1], i / 4)}"/>')
         out.append(f'<text x="{x1 - 84}" y="{y}" text-anchor="end" class="row" fill="{TEXT}">{short(m["tokens"])}</text>')
         out.append(f'<text x="{x1}" y="{y}" text-anchor="end" class="row" fill="{SUB}">{money(m["cost"])}</text>')
         out.append("</g>")
