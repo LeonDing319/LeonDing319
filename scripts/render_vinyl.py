@@ -413,7 +413,8 @@ def render(data, redraw):
     # right side: title, then the four numbers in one row
     x0, x1 = 496, W - 30
     out.append('<g transform="translate(0 11)">')   # moved down so the gap above the title equals the gap below the tools
-    out.append(f'<text x="{x0}" y="52" class="title">VIBE CODING</text>')
+    out.append(f'<text x="{x0}" y="52" class="title">VIBE CODING'
+               '<tspan dx="7" font-family="Apple Color Emoji" font-size="17">🎵</tspan></text>')
     out.append(f'<text x="{x1}" y="52" text-anchor="end" class="note">{n["start"]} — {n["end"]}</text>')
     out.append(f'<line x1="{x0}" y1="70" x2="{x1}" y2="70" stroke="{LINE}"/>')
     # part of the tokens and of the cost is estimated (lost logs), so both labels say "EST."
