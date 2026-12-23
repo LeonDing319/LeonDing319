@@ -25,22 +25,22 @@ from render_card import ASSETS, MONO, RECOVERED, load, money, numbers, short
 
 W, H = 980, 440
 AREA = (1, 1, 476, 439)      # the part of the card the picture may fill: left, top, right, bottom
-CENTRE, RADIUS = (136, 240), 262   # where the middle of the record sits on the card, and how big it is:
+CENTRE, RADIUS = (135, 236), 270   # where the middle of the record sits on the card, and how big it is:
                                    # three quarters of the record are in view, the rest runs off the left
-CELL_W, CELL_H = 4.23, 8.46  # one character cell: as tall as one groove at its narrowest, half as wide
+CELL_W, CELL_H = 4.2, 8.4    # one character cell; text is about twice as tall as wide
 
 # The scene. Lengths are in record radiuses; x goes right, y up, z towards the viewer.
-PITCH = 33.4                 # the camera looks down at the record by this many degrees
-DISTANCE = 40                # how far away the camera is; closer means stronger perspective
-PLATTER_H = 0.06             # how thick the platter under the record is
-R_GROOVE, R_LABEL = 0.966, 0.262   # the grooves lie between these two radiuses
+YAW, PITCH = -16, 30         # the camera, in degrees: a little from the left, looking down
+DISTANCE = 8                 # how far away the camera is; closer means stronger perspective
+BOX = (-1.25, 1.22, -1.15, 1.2)    # the top of the box: x from, x to, z from, z to
+BOX_H = 0.06                 # the box is a thin slab under the platter
+PLATTER_H = 0.05             # the record lies this high above the box
+R_GROOVE, R_LABEL = 0.95, 0.33     # the grooves lie between these two radiuses
 RING = (R_GROOVE - R_LABEL) / 12
-BOX = (-1.25, 1.3, -1.15, 1.2)     # the box under the platter, in its own x and z: left, right, back, front
-BOX_H, BOX_TURN = 0.06, 16         # how tall its front is, and how far the box is turned on the table (degrees)
-PIVOT = (0.78, -1.12)        # where the tonearm turns (x, z): behind the record, on the right
-TUBE, HEAD, BEND = 0.957, 0.417, 35   # the arm: a straight tube, then the part with the head,
-                                      # turned by BEND degrees towards the middle of the record
-SHEEN = (285, 105)           # the two streaks of light on the record, in degrees from the far side
+PIVOT = (1.1, -0.75)         # where the tonearm turns (x, z)
+NEEDLE_ANGLE = 122.3         # where on its groove the needle sits: degrees clockwise from the far side
+BEND = 20                    # the arm bends this many degrees towards the centre near its head
+SHEEN = (130, 310)           # the two streaks of light on the record, in degrees from the far side
 FOCUS = (80, 290, 0.72)      # full brightness within the first distance (px) of the head, then dimming
                              # until the second distance, where this much of the picture is taken away
 CORNER = (70, 230)           # the picture also sinks into the page towards the bottom right corner:
@@ -90,7 +90,7 @@ def at_edge(colour, x, y):
 
 def light_at(angle):
     """How much light falls at this angle: 1 on a streak, fading to 0 away from it."""
-    return max(math.exp(-(min(abs(angle - s), 360 - abs(angle - s)) / 22) ** 2) for s in SHEEN)
+    return max(math.exp(-(min(abs(angle - s), 360 - abs(angle - s)) / 20) ** 2) for s in SHEEN)
 
 
 def angle_of(x, z):
@@ -116,7 +116,12 @@ def unit(a):
     return tuple(v / math.sqrt(dot(a, a)) for v in a)
 
 
-EYE = (0.0, DISTANCE * math.sin(math.radians(PITCH)), DISTANCE * math.cos(math.radians(PITCH)))
+def rad(degrees):
+    return math.radians(degrees)
+
+
+EYE = (DISTANCE * math.sin(rad(YAW)) * math.cos(rad(PITCH)), DISTANCE * math.sin(rad(PITCH)),
+       DISTANCE * math.cos(rad(YAW)) * math.cos(rad(PITCH)))
 FORWARD = unit(sub((0.0, 0.0, 0.0), EYE))
 RIGHT = unit(cross(FORWARD, (0, 1, 0)))
 UP = cross(RIGHT, FORWARD)
@@ -156,96 +161,80 @@ def sight(x, y):
 def line_char(a, b):
     """The character that best follows a line between two places on the card."""
     dx, dy = b[0] - a[0], b[1] - a[1]
-    if abs(dy) < 0.41 * abs(dx):
+    if abs(dy) < 0.5 * abs(dx):
         return "="
-    if abs(dx) < 0.41 * abs(dy):
+    if abs(dx) < 0.5 * abs(dy):
         return "|"
     return "/" if dx * dy < 0 else "\\"
 
 
-def turned(v, degrees):
-    """The direction v = (x, z), turned by this many degrees."""
-    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
-    return v[0] * c - v[1] * s, v[0] * s + v[1] * c
-
-
-def arm_in_scene(today):
-    """The tonearm on the record's plane: its pivot, its bend and its needle, as (x, z) points.
-
-    The arm is rigid and swings about its pivot, like a real one. We swing it until the
-    needle is on this month's groove.
-    """
-    reach = math.sqrt(TUBE ** 2 + HEAD ** 2 + 2 * TUBE * HEAD * math.cos(math.radians(BEND)))  # pivot to needle
-    groove = R_GROOVE - (today.month - 0.5) * RING
-    away = math.hypot(*PIVOT)                               # pivot to the middle of the record
-    # the triangle pivot, middle, needle: all three sides are known, so the angle at the pivot is too
-    swing = math.degrees(math.acos((away ** 2 + reach ** 2 - groove ** 2) / (2 * away * reach)))
-    to_needle = turned((-PIVOT[0] / away, -PIVOT[1] / away), -swing)      # the needle sits in front of that line
-    lean = math.degrees(math.atan2(HEAD * math.sin(math.radians(BEND)), TUBE + HEAD * math.cos(math.radians(BEND))))
-    tube = turned(to_needle, -lean)
-    bend = (PIVOT[0] + TUBE * tube[0], PIVOT[1] + TUBE * tube[1])
-    head = turned(tube, BEND)
-    return PIVOT, bend, (bend[0] + HEAD * head[0], bend[1] + HEAD * head[1])
+def needle_in_scene(today):
+    """Where the needle touches the record (x, z): on this month's groove."""
+    r = R_GROOVE - (today.month - 0.5) * RING
+    return r * math.sin(rad(NEEDLE_ANGLE)), -r * math.cos(rad(NEEDLE_ANGLE))
 
 
 def arm_on_card(today):
-    """The tonearm as a line of places on the card, from the pivot to the needle, its bend rounded."""
-    pivot, bend, needle = arm_in_scene(today)
-    p = on_card((pivot[0], 0.13, pivot[1]))
-    b = on_card((bend[0], 0.13, bend[1]))
-    n = on_card((needle[0], PLATTER_H + 0.04, needle[1]))
+    """The tonearm as three places on the card: the pivot, where it bends, and the needle.
 
-    def towards(a, c, px):                                  # the place px pixels from a on the way to c
-        d = math.dist(a, c)
-        return a[0] + (c[0] - a[0]) * px / d, a[1] + (c[1] - a[1]) * px / d
+    It is one straight thin line from the pivot towards the needle, turned a little
+    towards the middle of the record for the last quarter, where the head is.
+    """
+    nx, nz = needle_in_scene(today)
+    pivot = on_card((PIVOT[0], 0.13, PIVOT[1]))
+    needle = on_card((nx, PLATTER_H + 0.04, nz))
+    middle = on_card((0, PLATTER_H, 0))
+    length = math.dist(pivot, needle)
+    ux, uy = (needle[0] - pivot[0]) / length, (needle[1] - pivot[1]) / length
+    turned = []
+    for bend in (BEND, -BEND):
+        c, s = math.cos(rad(bend)), math.sin(rad(bend))
+        turned.append((ux * c - uy * s, ux * s + uy * c))
+    hx, hy = max(turned, key=lambda h: h[0] * (middle[0] - needle[0]) + h[1] * (middle[1] - needle[1]))
+    return pivot, (needle[0] - hx * 0.26 * length, needle[1] - hy * 0.26 * length), needle
 
-    start, end = towards(b, p, 40), towards(b, n, 40)       # the corner is replaced by a curve between these
-    curve = []
-    for i in range(1, 8):
-        t = i / 8
-        curve.append(((1 - t) ** 2 * start[0] + 2 * t * (1 - t) * b[0] + t * t * end[0],
-                      (1 - t) ** 2 * start[1] + 2 * t * (1 - t) * b[1] + t * t * end[1]))
-    return [p, start] + curve + [end, n]
 
-
+# the characters for the edges of the box, each following the edge's direction on the card
+FRONT_EDGE = line_char(on_card((BOX[0], 0, BOX[3])), on_card((BOX[1], 0, BOX[3])))
+RIGHT_EDGE = line_char(on_card((BOX[1], 0, BOX[2])), on_card((BOX[1], 0, BOX[3])))
 BLANK = (" ", None)
 
 
 def tonearm(x, y, arm):
     """The tonearm at this place on the card. Next to it we leave a blank gap, so it stands out."""
-    (px, py), (qx, qy) = arm[0], arm[1]
+    pivot, bend_at, needle = arm
+    px, py = pivot
+    tube, whole = math.dist(pivot, bend_at), math.dist(pivot, bend_at) + math.dist(bend_at, needle)
 
     # the tail: the round housing the arm turns in, and the counterweight behind it. Both stay dim.
     housing = math.hypot((x - px) / 22, (y - py) / 13)
     if housing < 1:
         return ("@" if housing < 0.5 else "O"), shade(ARM, 0.3)
-    first = math.hypot(qx - px, qy - py)
-    ux, uy = (qx - px) / first, (qy - py) / first
+    ux, uy = (bend_at[0] - px) / tube, (bend_at[1] - py) / tube
     behind = -((x - px) * ux + (y - py) * uy)
     if 16 <= behind <= 46 and abs((x - px) * uy - (y - py) * ux) < 8:
         return "%", shade(ARM, 0.15)
 
-    # the tube and the head: find the nearest place on the arm, and how far along the arm it is
-    whole = sum(math.dist(a, b) for a, b in zip(arm, arm[1:]))
-    nearest, where, char, done = 1e9, 0, "", 0
-    for (ax, ay), (bx, by) in zip(arm, arm[1:]):
+    # the tube and the head: thin, growing brighter from the pivot to the head, which is pure white
+    near = False
+    for (ax, ay), (bx, by), before in ((bend_at, needle, tube), (pivot, bend_at, 0)):
         part = math.hypot(bx - ax, by - ay)
-        along = max(0, min(part, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / part))
+        along = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / part
+        along = max(0, min(part, along))
         away = math.hypot(x - ax - along * (bx - ax) / part, y - ay - along * (by - ay) / part)
-        if away < nearest:
-            nearest, where, char = away, done + along, line_char((ax, ay), (bx, by))
-        done += part
-    head = where > whole - 46                               # the last bit is the head: wider, and pure white
-    if nearest < (7.5 if head else 4.1):
-        # the arm grows brighter from the pivot to the head
-        return ("#", "#ffffff") if head else (char, shade(ARM, 0.12 + 0.88 * (where / whole) ** 1.2))
-    return BLANK if nearest < (13 if head else 8.5) else None
+        head = before and along > part - 24                    # the last bit is the head: a little wider
+        if away < (4.6 if head else 2.8):
+            if head:
+                return "#", "#ffffff"
+            return line_char((ax, ay), (bx, by)), shade(ARM, 0.12 + 0.88 * ((before + along) / whole) ** 1.2)
+        near = near or away < (9 if head else 6.5)
+    return BLANK if near else None
 
 
 def record(r, angle, measured, estimated, today, turn):
     """The character and colour of the record, at radius r and this angle."""
     light = light_at(angle)
-    if r < 0.03:
+    if r < 0.04:
         return "@", shade(STEEL, 0.7)                    # the spindle
     if r > R_LABEL - 0.05 and r < R_LABEL:
         return "=", shade(GOLD, 0.4 + 0.5 * light)       # a thin gold ring round the label
@@ -270,6 +259,7 @@ def record(r, angle, measured, estimated, today, turn):
 def scene(x, y, measured, estimated, today, turn):
     """What the eye sees through this place on the card: (character, colour), or None for nothing."""
     d = sight(x, y)
+    x0, x1, z0, z1 = BOX
 
     def hit(t):
         return tuple(EYE[i] + t * d[i] for i in range(3))
@@ -288,28 +278,27 @@ def scene(x, y, measured, estimated, today, turn):
         if 0 <= py <= PLATTER_H:
             return "|", shade(BLUE, 0.1 + 0.5 * light_at(angle_of(px, pz)))
 
-    # the box under the platter, turned a little on the table. Its top is left empty:
-    # only its edges and its front are drawn, and they fade out at the borders.
-    x0, x1, z0, z1 = BOX
+    # The top of the box stays empty, so the record and the arm stand out. Only its edges are drawn,
+    # and they fade out at the borders.
     px, _, pz = hit(-EYE[1] / d[1])
-    bx, bz = px * BOX_COS - pz * BOX_SIN, px * BOX_SIN + pz * BOX_COS    # the same point, in the box's own x and z
-    if x0 <= bx <= x1 and z0 <= bz <= z1:
-        if z1 - bz < 0.07:
-            return "=", at_edge(shade(BLUE, 0.6), x, y)       # front edge
-        if x1 - bx < 0.03:
-            return "\\", at_edge(shade(BLUE, 0.55), x, y)     # right edge
-        if bz - z0 < 0.07:
-            return "·", at_edge(shade(BLUE, 0.6), x, y)       # back edge
+    if x0 <= px <= x1 and z0 <= pz <= z1:
+        if z1 - pz < 0.07:
+            return FRONT_EDGE, at_edge(shade(BLUE, 0.6), x, y)     # the front edge
+        if x1 - px < 0.03:
+            return RIGHT_EDGE, at_edge(shade(BLUE, 0.55), x, y)    # the right edge
+        if pz - z0 < 0.07:
+            return "·", at_edge(shade(BLUE, 0.6), x, y)            # the far edge
         return None
-    # its front: where the line of sight meets the upright plane through the front edge
-    t = (z1 - EYE[0] * BOX_SIN - EYE[2] * BOX_COS) / (d[0] * BOX_SIN + d[2] * BOX_COS)
-    px, py, pz = hit(t)
-    if -BOX_H <= py <= 0 and x0 <= px * BOX_COS - pz * BOX_SIN <= x1:
+
+    # the two sides of the box that face us
+    px, py, pz = hit((z1 - EYE[2]) / d[2])               # the front
+    if x0 <= px <= x1 and -BOX_H <= py <= 0:
         return "|", at_edge(shade(BLUE, 0.35), x, y)
+    side = x0 if EYE[0] < x0 else x1                     # the left or right side, whichever faces us
+    px, py, pz = hit((side - EYE[0]) / d[0])
+    if z0 <= pz <= z1 and -BOX_H <= py <= 0:
+        return ":", at_edge(shade(BLUE, 0.35), x, y)
     return None
-
-
-BOX_COS, BOX_SIN = math.cos(math.radians(BOX_TURN)), math.sin(math.radians(BOX_TURN))
 
 
 def picture(measured, estimated, today, arm, turn):
@@ -324,7 +313,7 @@ def picture(measured, estimated, today, arm, turn):
                 char, colour = found
                 if colour == PAGE:
                     continue
-                cells.setdefault(colour, {}).setdefault(round(y + 2.4, 1), []).append((round(x, 1), char))
+                cells.setdefault(colour, {}).setdefault(round(y + 2.1, 1), []).append((round(x, 1), char))
     return cells
 
 
@@ -369,7 +358,7 @@ def render(data):
 
     # the picture: one <text> per row and colour, each character placed by its own x
     # Turn the record so that today's day sits under the needle.
-    needle = arm_in_scene(today)[2]
+    needle = needle_in_scene(today)
     days_now = calendar.monthrange(today.year, today.month)[1]
     turn = angle_of(*needle) - (today.day - 0.5) / days_now * 360
     arm = arm_on_card(today)
