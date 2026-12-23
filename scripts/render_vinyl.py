@@ -402,6 +402,7 @@ def render(data):
 
     # right side: title, then the four numbers in one row
     x0, x1 = 496, W - 30
+    out.append('<g transform="translate(0 11)">')   # moved down so the gap above the title equals the gap below the tools
     out.append(f'<text x="{x0}" y="52" class="title">VIBE CODING</text>')
     out.append(f'<text x="{x1}" y="52" text-anchor="end" class="note">{n["start"]} — {n["end"]}</text>')
     out.append(f'<line x1="{x0}" y1="70" x2="{x1}" y2="70" stroke="{LINE}"/>')
@@ -440,6 +441,7 @@ def render(data):
         out.append(f'<text x="{x:g}" y="378" class="row" fill="{TEXT if i == 0 else SOFT}">{TOOLS.get(tool, tool.title())}'
                    f'<tspan class="note" dx="6">{tokens / all_tokens:.1%}</tspan></text>')
 
+    out.append("</g>")
     out.append("</svg>")
     return "\n".join(out)
 

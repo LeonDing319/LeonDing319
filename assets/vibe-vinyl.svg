@@ -526,6 +526,7 @@
 <rect x="1" y="1" width="481" height="438" fill="url(#focus)"/>
 <rect x="1" y="1" width="481" height="438" fill="url(#corner)"/>
 </g>
+<g transform="translate(0 11)">
 <text x="496" y="52" class="title">VIBE CODING</text>
 <text x="950" y="52" text-anchor="end" class="note">2025-11-26 — 2026-12-23</text>
 <line x1="496" y1="70" x2="950" y2="70" stroke="#18222e"/>
@@ -586,4 +587,5 @@
 <text x="634" y="378" class="row" fill="#a9bbce">Cursor<tspan class="note" dx="6">3.1%</tspan></text>
 <text x="740" y="378" class="row" fill="#a9bbce">Codex<tspan class="note" dx="6">1.0%</tspan></text>
 <text x="836" y="378" class="row" fill="#a9bbce">OpenClaw<tspan class="note" dx="6">0.1%</tspan></text>
+</g>
 </svg>
