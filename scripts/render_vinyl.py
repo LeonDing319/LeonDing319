@@ -13,7 +13,11 @@ cell, find where it meets the record, and pick a character and a colour for it.
 The tonearm is drawn on top. The eye is led to its head: the head is the only
 pure white, and everything else dims with distance from it.
 
-Run:  python3 scripts/render_vinyl.py
+The picture is drawn once and kept in data/vinyl-picture.txt. A normal run reuses it
+and only writes the numbers on the right again.
+
+Run:  python3 scripts/render_vinyl.py            new numbers, the same picture
+      python3 scripts/render_vinyl.py --redraw   also draw the picture again, as of today
 """
 import calendar
 import datetime
@@ -22,6 +26,8 @@ import math
 import sys
 
 from render_card import ASSETS, MONO, RECOVERED, load, money, numbers, short
+
+PICTURE = RECOVERED.parent / "vinyl-picture.txt"   # the left side as drawn last time, as a piece of SVG
 
 W, H = 980, 440
 AREA = (1, 1, 476, 439)      # the part of the card the picture may fill: left, top, right, bottom
@@ -328,19 +334,57 @@ def tools(data, est_tokens):
     return sorted(totals.items(), key=lambda kv: -kv[1])[:4]
 
 
-def render(data):
-    n = numbers(data)
+def picture_svg(data, today):
+    """The whole left side as a piece of SVG: the characters, and the two veils over them."""
     recovered = json.loads(RECOVERED.read_text())
-    today = n["end"]
     measured = {datetime.date.fromisoformat(d["date"]): d["totals"]["tokens"] for d in data["contributions"]}
     estimated = {datetime.date.fromisoformat(d): t for d, t in recovered["estimated_days"].items()}
+
+    # Turn the record so that today's day sits under the needle.
+    needle = needle_in_scene(today)
+    days_now = calendar.monthrange(today.year, today.month)[1]
+    turn = angle_of(*needle) - (today.day - 0.5) / days_now * 360
+    arm = arm_on_card(today)
+
+    # two veils in the page's colour, laid over the picture: one leaves a pool of light round the head
+    # of the tonearm, the other swallows the bottom right corner
+    (hx, hy), (clear, far, most), (gone, whole) = arm[-1], FOCUS, CORNER
+    left, top, right, bottom = AREA
+    out = [f"""<defs>
+        <radialGradient id="focus" gradientUnits="userSpaceOnUse" cx="{hx:.0f}" cy="{hy:.0f}" r="{far}">
+          <stop offset="{clear / far:.2f}" stop-color="{PAGE}" stop-opacity="0"/>
+          <stop offset="1" stop-color="{PAGE}" stop-opacity="{most}"/>
+        </radialGradient>
+        <radialGradient id="corner" gradientUnits="userSpaceOnUse" cx="{right}" cy="{bottom}" r="{whole}">
+          <stop offset="{gone / whole:.2f}" stop-color="{PAGE}" stop-opacity="1"/>
+          <stop offset="1" stop-color="{PAGE}" stop-opacity="0"/>
+        </radialGradient>
+        </defs>"""]
+    # one <text> per row and colour, each character placed by its own x
+    out.append('<g clip-path="url(#card)">')
+    for colour, by_row in picture(measured, estimated, today, arm, turn).items():
+        out.append(f'<g class="g" fill="{colour}">')
+        for y, chars in by_row.items():
+            xs = " ".join(str(x) for x, _ in chars)
+            text = "".join(c for _, c in chars).replace("&", "&amp;").replace("<", "&lt;")
+            out.append(f'<text x="{xs}" y="{y}">{text}</text>')
+        out.append("</g>")
+    for veil in ("focus", "corner"):
+        out.append(f'<rect x="{left}" y="{top}" width="{right - left + 6}" height="{bottom - top}" fill="url(#{veil})"/>')
+    out.append("</g>")
+    return "\n".join(out)
+
+
+def render(data, redraw):
+    n = numbers(data)
+    today = n["end"]
     all_tokens, all_cost = n["tokens"] + n["est_tokens"], n["cost"] + n["est_cost"]
 
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
         f'font-family="{SANS}" font-weight="300" role="img" aria-label="Vibe Coding {today.year}, drawn as a '
         f'vinyl record: about {short(all_tokens)} tokens, {n["active"]} active days">',
-        f'''<defs>
+        f"""<defs>
           <clipPath id="card"><rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="8"/></clipPath>
         </defs>
         <style>
@@ -353,42 +397,14 @@ def render(data):
         .note {{ font-size: 12px; fill: {SUB}; }}
         .row {{ font-size: 13.5px; fill: {SOFT}; }}
         .dim {{ fill: {DIM}; }}
-        </style>''',
+        </style>""",
         f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="8" fill="{PAGE}" stroke="{BORDER}"/>',
     ]
 
-    # the picture: one <text> per row and colour, each character placed by its own x
-    # Turn the record so that today's day sits under the needle.
-    needle = needle_in_scene(today)
-    days_now = calendar.monthrange(today.year, today.month)[1]
-    turn = angle_of(*needle) - (today.day - 0.5) / days_now * 360
-    arm = arm_on_card(today)
-
-    # two veils in the page's colour, laid over the picture: one leaves a pool of light round the head
-    # of the tonearm, the other swallows the bottom right corner
-    (hx, hy), (clear, far, most), (gone, whole) = arm[-1], FOCUS, CORNER
-    left, top, right, bottom = AREA
-    out.append(f'''<defs>
-        <radialGradient id="focus" gradientUnits="userSpaceOnUse" cx="{hx:.0f}" cy="{hy:.0f}" r="{far}">
-          <stop offset="{clear / far:.2f}" stop-color="{PAGE}" stop-opacity="0"/>
-          <stop offset="1" stop-color="{PAGE}" stop-opacity="{most}"/>
-        </radialGradient>
-        <radialGradient id="corner" gradientUnits="userSpaceOnUse" cx="{right}" cy="{bottom}" r="{whole}">
-          <stop offset="{gone / whole:.2f}" stop-color="{PAGE}" stop-opacity="1"/>
-          <stop offset="1" stop-color="{PAGE}" stop-opacity="0"/>
-        </radialGradient>
-        </defs>''')
-    out.append('<g clip-path="url(#card)">')
-    for colour, by_row in picture(measured, estimated, today, arm, turn).items():
-        out.append(f'<g class="g" fill="{colour}">')
-        for y, chars in by_row.items():
-            xs = " ".join(str(x) for x, _ in chars)
-            text = "".join(c for _, c in chars).replace("&", "&amp;").replace("<", "&lt;")
-            out.append(f'<text x="{xs}" y="{y}">{text}</text>')
-        out.append("</g>")
-    for veil in ("focus", "corner"):
-        out.append(f'<rect x="{left}" y="{top}" width="{right - left + 6}" height="{bottom - top}" fill="url(#{veil})"/>')
-    out.append("</g>")
+    # the picture on the left: the one drawn last time, unless we are asked to draw it again
+    if redraw:
+        PICTURE.write_text(picture_svg(data, today), encoding="utf-8")
+    out.append(PICTURE.read_text(encoding="utf-8"))
 
     # right side: title, then the four numbers in one row
     x0, x1 = 496, W - 30
@@ -437,7 +453,8 @@ def render(data):
 
 
 if __name__ == "__main__":
-    svg = render(load(sys.argv[1] if len(sys.argv) > 1 else None))
+    args = [a for a in sys.argv[1:] if a != "--redraw"]   # what is left is an optional file with the usage data
+    svg = render(load(args[0] if args else None), "--redraw" in sys.argv)
     target = ASSETS / "vibe-vinyl.svg"
     target.write_text(svg, encoding="utf-8")
     print(f"wrote {target} ({len(svg) // 1024} KB)")

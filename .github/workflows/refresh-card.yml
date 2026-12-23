@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Draw the card from the latest Tokscale numbers
-        run: python3 scripts/render_card.py
+      - name: Write the latest Tokscale numbers onto the card (the picture on the left is kept as it is)
+        run: python3 scripts/render_vinyl.py
       - name: Commit only when the card changed
         run: |
           if git diff --quiet -- assets; then exit 0; fi
