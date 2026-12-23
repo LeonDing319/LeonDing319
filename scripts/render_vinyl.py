@@ -24,8 +24,8 @@ from render_card import ASSETS, MONO, RECOVERED, load, money, numbers, short
 
 W, H = 980, 440
 AREA = (1, 1, 476, 439)      # the part of the card the picture may fill: left, top, right, bottom
-CENTRE, RADIUS = (224, 232), 215   # where the middle of the record sits on the card, and how big it is:
-                                   # the whole record is in view
+CENTRE, RADIUS = (135, 236), 270   # where the middle of the record sits on the card, and how big it is:
+                                   # three quarters of the record are in view, the rest runs off the left
 CELL_W, CELL_H = 4.2, 8.4    # one character cell; text is about twice as tall as wide
 
 # The scene. Lengths are in record radiuses; x goes right, y up, z towards the viewer.
