@@ -35,7 +35,8 @@ DISTANCE = 40                # how far away the camera is; closer means stronger
 PLATTER_H = 0.06             # how thick the platter under the record is
 R_GROOVE, R_LABEL = 0.966, 0.262   # the grooves lie between these two radiuses
 RING = (R_GROOVE - R_LABEL) / 12
-BASE_FRONT, BASE_H = 1.08, 0.03    # the box under the platter: where its front edge is, how tall its front is
+BOX = (-1.25, 1.3, -1.15, 1.2)     # the box under the platter, in its own x and z: left, right, back, front
+BOX_H, BOX_TURN = 0.06, 16         # how tall its front is, and how far the box is turned on the table (degrees)
 PIVOT = (0.78, -1.12)        # where the tonearm turns (x, z): behind the record, on the right
 TUBE, HEAD, BEND = 0.957, 0.417, 35   # the arm: a straight tube, then the part with the head,
                                       # turned by BEND degrees towards the middle of the record
@@ -47,8 +48,10 @@ CORNER = (70, 230)           # the picture also sinks into the page towards the 
 
 SANS = "'Blue Sky Standard', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 PAGE, BORDER = "#0d1117", "#30363d"   # GitHub's own dark page colour and border colour
-TEXT, SUB, DIM, LINE = "#e6edf3", "#8b949e", "#6e7681", "#21262d"   # the same as the card that is live now
-TRACK, BAR = "#161b22", "#94a3b8"     # the bars of the model list
+# The right side says what matters with brightness: the numbers are brightest, names softer, labels muted.
+# Its greys lean blue and its title and bars use the record's own blue, so both halves belong together.
+TEXT, SOFT, SUB, DIM = "#f0f6fc", "#a9bbce", "#5f7791", "#3a4c62"
+LINE, TRACK, ACCENT = "#18222e", "#121b26", "#8cc4f8"
 # Nothing on the record is pure white: white is kept for the head of the tonearm.
 BLUE = ["#12304f", "#2f7fd0", "#8cc4f8"]    # dark groove -> lit groove -> glint
 STEEL = ["#232b35", "#66727f", "#a3aebb"]   # the same, for estimated days
@@ -76,6 +79,13 @@ def shade(stops, t):
     """Pick a colour t of the way (0 to 1) along three colour stops, in ten steps."""
     t = round(max(0, min(1, t)) * 10) / 10
     return blend(stops[0], stops[1], t * 2) if t < 0.5 else blend(stops[1], stops[2], t * 2 - 1)
+
+
+def at_edge(colour, x, y):
+    """Let a line of the box sink into the page where it reaches the border of the picture."""
+    left, top, right, bottom = AREA
+    keep = max(0, min(1, (right - x) / 90, (bottom - y) / 40, (x - left) / 40))
+    return blend(PAGE, colour, round(keep * 5) / 5)
 
 
 def light_at(angle):
@@ -278,14 +288,28 @@ def scene(x, y, measured, estimated, today, turn):
         if 0 <= py <= PLATTER_H:
             return "|", shade(BLUE, 0.1 + 0.5 * light_at(angle_of(px, pz)))
 
-    # the box under the platter: only its front edge and its front, both faint
+    # the box under the platter, turned a little on the table. Its top is left empty:
+    # only its edges and its front are drawn, and they fade out at the borders.
+    x0, x1, z0, z1 = BOX
     px, _, pz = hit(-EYE[1] / d[1])
-    if BASE_FRONT - 0.035 < pz <= BASE_FRONT:
-        return "=", shade(BLUE, 0.3)
-    px, py, pz = hit((BASE_FRONT - EYE[2]) / d[2])
-    if -BASE_H <= py <= 0:
-        return "|", shade(BLUE, 0.1)
+    bx, bz = px * BOX_COS - pz * BOX_SIN, px * BOX_SIN + pz * BOX_COS    # the same point, in the box's own x and z
+    if x0 <= bx <= x1 and z0 <= bz <= z1:
+        if z1 - bz < 0.07:
+            return "=", at_edge(shade(BLUE, 0.6), x, y)       # front edge
+        if x1 - bx < 0.03:
+            return "\\", at_edge(shade(BLUE, 0.55), x, y)     # right edge
+        if bz - z0 < 0.07:
+            return "·", at_edge(shade(BLUE, 0.6), x, y)       # back edge
+        return None
+    # its front: where the line of sight meets the upright plane through the front edge
+    t = (z1 - EYE[0] * BOX_SIN - EYE[2] * BOX_COS) / (d[0] * BOX_SIN + d[2] * BOX_COS)
+    px, py, pz = hit(t)
+    if -BOX_H <= py <= 0 and x0 <= px * BOX_COS - pz * BOX_SIN <= x1:
+        return "|", at_edge(shade(BLUE, 0.35), x, y)
     return None
+
+
+BOX_COS, BOX_SIN = math.cos(math.radians(BOX_TURN)), math.sin(math.radians(BOX_TURN))
 
 
 def picture(measured, estimated, today, arm, turn):
@@ -298,6 +322,8 @@ def picture(measured, estimated, today, arm, turn):
             found = tonearm(x, y, arm) or scene(x, y, measured, estimated, today, turn)
             if found and found != BLANK:
                 char, colour = found
+                if colour == PAGE:
+                    continue
                 cells.setdefault(colour, {}).setdefault(round(y + 2.4, 1), []).append((round(x, 1), char))
     return cells
 
@@ -331,11 +357,11 @@ def render(data):
         text {{ fill: {TEXT}; }}
         .g text {{ font-family: {MONO}; font-weight: 400; font-size: {CELL_W / 0.6:.1f}px; text-anchor: middle; fill: inherit; }}
         .mono {{ font-family: {MONO}; font-weight: 400; font-size: 12px; }}
-        .title {{ font-size: 19px; }}
+        .title {{ font-size: 19px; fill: {ACCENT}; }}
         .small {{ font-size: 10px; font-weight: 400; letter-spacing: 0.12em; fill: {SUB}; }}
         .big {{ font-size: 27px; }}
         .note {{ font-size: 12px; fill: {SUB}; }}
-        .row {{ font-size: 13.5px; }}
+        .row {{ font-size: 13.5px; fill: {SOFT}; }}
         .dim {{ fill: {DIM}; }}
         </style>''',
         f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="8" fill="{PAGE}" stroke="{BORDER}"/>',
@@ -388,7 +414,8 @@ def render(data):
         out.append(f'<text x="{x:g}" y="131" class="big">{value}<tspan class="note">{extra}</tspan></text>')
     out.append(f'<line x1="{x0}" y1="154" x2="{x1}" y2="154" stroke="{LINE}"/>')
 
-    # the models, each with a thin bar: the longest for the most spent, each one a little fainter
+    # the models, each with a thin blue bar: the longest for the most spent. The first row is the
+    # brightest and each next one is a little fainter.
     out.append(f'<text x="{x0}" y="184" class="small">TOP {len(n["top"])} MODELS</text>')
     out.append(f'<text x="{x1 - 84}" y="184" text-anchor="end" class="small">EST. TOKENS</text>')
     out.append(f'<text x="{x1}" y="184" text-anchor="end" class="small">EST. COST</text>')
@@ -396,19 +423,21 @@ def render(data):
     for i, (name, m) in enumerate(n["top"]):
         y = 212 + i * 26
         bar_x, bar_w = x0 + 176, 124
+        out.append(f'<g opacity="{1 - i * 0.09:.2f}">')
         out.append(f'<text x="{x0}" y="{y}" class="row dim">{i + 1:02d}</text>')
-        out.append(f'<text x="{x0 + 30}" y="{y}" class="row">{name}</text>')
+        out.append(f'<text x="{x0 + 30}" y="{y}" class="row" fill="{TEXT if i == 0 else SOFT}">{name}</text>')
         out.append(f'<rect x="{bar_x}" y="{y - 8}" width="{bar_w}" height="6" rx="2" fill="{TRACK}"/>')
         out.append(f'<rect x="{bar_x}" y="{y - 8}" width="{max(3, bar_w * m["cost"] / biggest):.1f}" height="6" rx="2" '
-                   f'fill="{BAR}" opacity="{1 - i * 0.14:.2f}"/>')
-        out.append(f'<text x="{x1 - 84}" y="{y}" text-anchor="end" class="row" fill="{SUB}">{short(m["tokens"])}</text>')
-        out.append(f'<text x="{x1}" y="{y}" text-anchor="end" class="row">{money(m["cost"])}</text>')
+                   f'fill="{blend(BLUE[2], BLUE[1], i / 4)}"/>')
+        out.append(f'<text x="{x1 - 84}" y="{y}" text-anchor="end" class="row" fill="{TEXT}">{short(m["tokens"])}</text>')
+        out.append(f'<text x="{x1}" y="{y}" text-anchor="end" class="row" fill="{SUB}">{money(m["cost"])}</text>')
+        out.append("</g>")
 
     # the tools, all on one line
     out.append(f'<text x="{x0}" y="352" class="small">TOOLS</text>')
     for i, (tool, tokens) in enumerate(tools(data, n["est_tokens"])):
         x = x0 + (0, 138, 244, 340)[i]
-        out.append(f'<text x="{x:g}" y="378" class="row">{TOOLS.get(tool, tool.title())}'
+        out.append(f'<text x="{x:g}" y="378" class="row" fill="{TEXT if i == 0 else SOFT}">{TOOLS.get(tool, tool.title())}'
                    f'<tspan class="note" dx="6">{tokens / all_tokens:.1%}</tspan></text>')
 
     out.append("</svg>")
