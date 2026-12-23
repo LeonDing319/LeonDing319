@@ -22,7 +22,7 @@ import datetime
 import json
 import pathlib
 
-from render_card import RECOVERED, load
+from usage import RECOVERED, load
 
 HISTORY = pathlib.Path.home() / ".claude" / "history.jsonl"
 

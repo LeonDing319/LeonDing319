@@ -16,6 +16,9 @@ pure white, and everything else dims with distance from it.
 The picture is drawn once and kept in data/vinyl-picture.txt. A normal run reuses it
 and only writes the numbers on the right again.
 
+This writes assets/vibe-vinyl.svg. What the profile shows is a picture taken of it
+(assets/vibe-vinyl.png), so everyone sees the same fonts: see refresh.sh.
+
 Run:  python3 scripts/render_vinyl.py            new numbers, the same picture
       python3 scripts/render_vinyl.py --redraw   also draw the picture again, as of today
 """
@@ -25,7 +28,7 @@ import json
 import math
 import sys
 
-from render_card import ASSETS, MONO, RECOVERED, load, money, numbers, short
+from usage import ASSETS, RECOVERED, load, money, numbers, short
 
 PICTURE = RECOVERED.parent / "vinyl-picture.txt"   # the left side as drawn last time, as a piece of SVG
 
@@ -52,6 +55,7 @@ FOCUS = (80, 290, 0.72)      # full brightness within the first distance (px) of
 CORNER = (70, 230)           # the picture also sinks into the page towards the bottom right corner:
                              # gone within the first distance from it, untouched beyond the second
 
+MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace"
 SANS = "'Blue Sky Standard', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 PAGE, BORDER = "#0d1117", "#30363d"   # GitHub's own dark page colour and border colour
 # The right side says what matters with brightness: the numbers are brightest, names softer, labels muted.
