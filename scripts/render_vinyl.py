@@ -24,14 +24,14 @@ from render_card import ASSETS, MONO, RECOVERED, load, money, numbers, short
 
 W, H = 980, 440
 AREA = (1, 1, 476, 439)      # the part of the card the picture may fill: left, top, right, bottom
-CENTRE, RADIUS = (150, 228), 255   # where the middle of the record sits on the card, and how big it is.
-                                   # It is a close shot: the left of the record runs off the card.
+CENTRE, RADIUS = (224, 232), 215   # where the middle of the record sits on the card, and how big it is:
+                                   # the whole record is in view
 CELL_W, CELL_H = 4.2, 8.4    # one character cell; text is about twice as tall as wide
 
 # The scene. Lengths are in record radiuses; x goes right, y up, z towards the viewer.
 YAW, PITCH, ROLL = -16, 30, 0   # the camera, in degrees: a little from the left, looking down, not tilted
 DISTANCE = 8                 # how far away the camera is; closer means stronger perspective
-BOX = (-1.25, 1.22, -1.15, 1.1)    # the top of the box: x from, x to, z from, z to
+BOX = (-1.25, 1.22, -1.15, 1.2)    # the top of the box: x from, x to, z from, z to
 BOX_H = 0.06                 # the box is a thin slab under the platter
 PLATTER_H = 0.05             # the record lies this high above the box
 R_GROOVE, R_LABEL = 0.95, 0.33     # the grooves lie between these two radiuses
@@ -235,6 +235,15 @@ def record(r, angle, measured, estimated, today, turn):
     return char, shade(stops, glow + 0.7 * light)
 
 
+def faded(colour, x, y):
+    """Let a colour sink into the page near the sides and the bottom, so the box is not cut off sharply."""
+    left, top, right, bottom = AREA
+    keep = max(0, min(1, (right - x) / 90, (bottom - y) / 40, (x - left) / 40))
+    keep = round(keep * 5) / 5
+    mix = [round(int(PAGE[i:i + 2], 16) * (1 - keep) + int(colour[i:i + 2], 16) * keep) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(mix)
+
+
 def scene(x, y, measured, estimated, today, turn):
     """What the eye sees through this place on the card: (character, colour), or None for nothing."""
     d = sight(x, y)
@@ -260,25 +269,23 @@ def scene(x, y, measured, estimated, today, turn):
     # the top of the box, with a lit rim along the two edges that face us
     px, _, pz = hit(-EYE[1] / d[1])
     if x0 <= px <= x1 and z0 <= pz <= z1:
-        if math.hypot(px - 0.98, pz - 0.9) < 0.045:
-            return "o", shade(METAL, 0.3)                # the start button
         # The top of the box stays empty, so the record and the arm stand out. Only its edges are drawn.
         if z1 - pz < 0.07:
-            return FRONT_EDGE, shade(BLUE, 0.3)          # the front edge
+            return FRONT_EDGE, faded(shade(BLUE, 0.3), x, y)    # the front edge
         if x1 - px < 0.03:
-            return RIGHT_EDGE, shade(BLUE, 0.2)          # the right edge
+            return RIGHT_EDGE, faded(shade(BLUE, 0.2), x, y)    # the right edge
         if pz - z0 < 0.07:
-            return "·", shade(BLUE, 0.2)                 # the far edge, faint
+            return "·", faded(shade(BLUE, 0.2), x, y)           # the far edge, faint
         return None
 
     # the two sides of the box that face us
     px, py, pz = hit((z1 - EYE[2]) / d[2])               # the front
     if x0 <= px <= x1 and -BOX_H <= py <= 0:
-        return "|", shade(BLUE, 0.1)
+        return "|", faded(shade(BLUE, 0.1), x, y)
     side = x0 if EYE[0] < x0 else x1                     # the left or right side, whichever faces us
     px, py, pz = hit((side - EYE[0]) / d[0])
     if z0 <= pz <= z1 and -BOX_H <= py <= 0:
-        return ":", shade(BLUE, 0.2 + 0.4 * py)
+        return ":", faded(shade(BLUE, 0.1), x, y)
     return None
 
 
