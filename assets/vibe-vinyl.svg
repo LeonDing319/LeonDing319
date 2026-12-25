@@ -552,7 +552,7 @@
 <text x="496" y="238" class="row dim">02</text>
 <text x="526" y="238" class="row" fill="#a9bbce">Claude Fable 5.2</text>
 <rect x="672" y="230" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="230" width="92.2" height="6" rx="2" fill="#3676b8"/>
+<rect x="672" y="230" width="92.3" height="6" rx="2" fill="#3676b8"/>
 <text x="866" y="238" text-anchor="end" class="row" fill="#f0f6fc">2.31B</text>
 <text x="950" y="238" text-anchor="end" class="row" fill="#5f7791">$1.5K</text>
 </g>
