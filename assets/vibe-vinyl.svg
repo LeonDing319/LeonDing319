@@ -552,7 +552,7 @@
 <text x="496" y="238" class="row dim">02</text>
 <text x="526" y="238" class="row" fill="#a9bbce">Claude Fable 5.2</text>
 <rect x="672" y="230" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="230" width="100.7" height="6" rx="2" fill="#3676b8"/>
+<rect x="672" y="230" width="100.9" height="6" rx="2" fill="#3676b8"/>
 <text x="866" y="238" text-anchor="end" class="row" fill="#f0f6fc">2.55B</text>
 <text x="950" y="238" text-anchor="end" class="row" fill="#5f7791">$1.6K</text>
 </g>
@@ -581,7 +581,7 @@
 <text x="950" y="316" text-anchor="end" class="row" fill="#5f7791">$350</text>
 </g>
 <text x="496" y="352" class="small">TOOLS</text>
-<text x="496" y="378" class="row" fill="#f0f6fc">Claude Code<tspan class="note" dx="6">96.1%</tspan></text>
+<text x="496" y="378" class="row" fill="#f0f6fc">Claude Code<tspan class="note" dx="6">96.2%</tspan></text>
 <text x="634" y="378" class="row" fill="#a9bbce">Cursor<tspan class="note" dx="6">2.8%</tspan></text>
 <text x="740" y="378" class="row" fill="#a9bbce">Codex<tspan class="note" dx="6">0.9%</tspan></text>
 <text x="836" y="378" class="row" fill="#a9bbce">OpenClaw<tspan class="note" dx="6">0.1%</tspan></text>
