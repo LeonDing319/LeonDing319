@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="980" height="440" viewBox="0 0 980 440" font-family="'Blue Sky Standard', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="300" role="img" aria-label="Vibe Coding 2026, drawn as a vinyl record: about 9.86B tokens, 346 active days">
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="440" viewBox="0 0 980 440" font-family="'Blue Sky Standard', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="300" role="img" aria-label="Vibe Coding 2026, drawn as a vinyl record: about 9.88B tokens, 346 active days">
 <defs>
           <clipPath id="card"><rect x="1" y="1" width="978" height="438" rx="8"/></clipPath>
         </defs>
@@ -529,7 +529,7 @@
 <text x="950" y="52" text-anchor="end" class="note">2025-11-26 — 2026-12-31</text>
 <line x1="496" y1="70" x2="950" y2="70" stroke="#18222e"/>
 <text x="496" y="98" class="small">EST. TOKENS</text>
-<text x="496" y="131" class="big">9.86B<tspan class="note"></tspan></text>
+<text x="496" y="131" class="big">9.88B<tspan class="note"></tspan></text>
 <text x="609.5" y="98" class="small">EST. COST</text>
 <text x="609.5" y="131" class="big">$7.2K<tspan class="note"></tspan></text>
 <text x="723" y="98" class="small">ACTIVE DAYS</text>
@@ -545,14 +545,14 @@
 <text x="526" y="212" class="row" fill="#f0f6fc">Claude Fable 5.2</text>
 <rect x="672" y="204" width="124" height="6" rx="2" fill="#121b26"/>
 <rect x="672" y="204" width="124.0" height="6" rx="2" fill="#3f86cf"/>
-<text x="866" y="212" text-anchor="end" class="row" fill="#f0f6fc">3.39B</text>
-<text x="950" y="212" text-anchor="end" class="row" fill="#5f7791">$2.3K</text>
+<text x="866" y="212" text-anchor="end" class="row" fill="#f0f6fc">3.42B</text>
+<text x="950" y="212" text-anchor="end" class="row" fill="#5f7791">$2.4K</text>
 </g>
 <g opacity="0.91">
 <text x="496" y="238" class="row dim">02</text>
 <text x="526" y="238" class="row" fill="#a9bbce">Claude Opus 4.7</text>
 <rect x="672" y="230" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="230" width="104.1" height="6" rx="2" fill="#3676b8"/>
+<rect x="672" y="230" width="103.3" height="6" rx="2" fill="#3676b8"/>
 <text x="866" y="238" text-anchor="end" class="row" fill="#f0f6fc">2.05B</text>
 <text x="950" y="238" text-anchor="end" class="row" fill="#5f7791">$2.0K</text>
 </g>
@@ -560,7 +560,7 @@
 <text x="496" y="264" class="row dim">03</text>
 <text x="526" y="264" class="row" fill="#a9bbce">Claude Opus 5.5</text>
 <rect x="672" y="256" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="256" width="75.4" height="6" rx="2" fill="#2e66a0"/>
+<rect x="672" y="256" width="74.8" height="6" rx="2" fill="#2e66a0"/>
 <text x="866" y="264" text-anchor="end" class="row" fill="#f0f6fc">3.02B</text>
 <text x="950" y="264" text-anchor="end" class="row" fill="#5f7791">$1.4K</text>
 </g>
@@ -568,7 +568,7 @@
 <text x="496" y="290" class="row dim">04</text>
 <text x="526" y="290" class="row" fill="#a9bbce">Claude Opus 4.8</text>
 <rect x="672" y="282" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="282" width="36.3" height="6" rx="2" fill="#265689"/>
+<rect x="672" y="282" width="36.0" height="6" rx="2" fill="#265689"/>
 <text x="866" y="290" text-anchor="end" class="row" fill="#f0f6fc">479.5M</text>
 <text x="950" y="290" text-anchor="end" class="row" fill="#5f7791">$685</text>
 </g>
@@ -576,7 +576,7 @@
 <text x="496" y="316" class="row dim">05</text>
 <text x="526" y="316" class="row" fill="#a9bbce">Claude Opus 4.6</text>
 <rect x="672" y="308" width="124" height="6" rx="2" fill="#121b26"/>
-<rect x="672" y="308" width="18.5" height="6" rx="2" fill="#1d4672"/>
+<rect x="672" y="308" width="18.4" height="6" rx="2" fill="#1d4672"/>
 <text x="866" y="316" text-anchor="end" class="row" fill="#f0f6fc">418.5M</text>
 <text x="950" y="316" text-anchor="end" class="row" fill="#5f7791">$350</text>
 </g>
